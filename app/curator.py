@@ -116,9 +116,10 @@ def _infer_tags(text: str) -> list[str]:
 
 SPONSOR_OR_BOILERPLATE_RE = re.compile(
     r"(\btry\b.{0,40}\bnow\b|sponsor|patreon|merch\b|subscribe|follow us|discount code|"
-    r"use code|get \d+%|sign up|check out my|support (this|us|the) channel|join this channel|"
-    r"twitter|instagram|discord|tiktok|facebook|affiliate|referral|timestamps?:|chapters?:|"
-    r"\b00:00\b|\b0:00\b|thank(s| you) to .{0,35} for)",
+    r"promo code|use code|with code\b|\d+%\s*off\b|free shipping|for free\b|sign up|"
+    r"check out my|support (this|us|the) channel|join this channel|click on the link|"
+    r"gift for|twitter|instagram|discord|tiktok|facebook|affiliate|referral|timestamps?:|"
+    r"chapters?:|\b00:00\b|\b0:00\b|thank(s| you) to .{0,35} for)",
     re.IGNORECASE,
 )
 
