@@ -6,6 +6,7 @@ const state = {
   view: "featured",
   tag: "Todas",
   query: "",
+  hideWatched: localStorage.getItem("focofeed-hide-watched") === "1",
   feedData: null,
   configData: null,
   ghConfigSha: null,
@@ -87,6 +88,39 @@ function getLocalBlocked() {
 
 function setLocalBlocked(list) {
   localStorage.setItem("focofeed-local-blocked", JSON.stringify(list));
+}
+
+function getWatchedMap() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("focofeed-watched-v1") || "{}");
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveWatchedMap(map) {
+  // Keep at most 500 most recent entries so localStorage stays lean
+  const entries = Object.entries(map);
+  if (entries.length > 500) {
+    entries.sort((a, b) => (b[1] || 0) - (a[1] || 0));
+    map = Object.fromEntries(entries.slice(0, 500));
+  }
+  localStorage.setItem("focofeed-watched-v1", JSON.stringify(map));
+}
+
+function isWatched(videoId) {
+  return Boolean(getWatchedMap()[videoId]);
+}
+
+function setVideoWatched(videoId, watched) {
+  const map = getWatchedMap();
+  if (watched) {
+    map[videoId] = Date.now();
+  } else {
+    delete map[videoId];
+  }
+  saveWatchedMap(map);
 }
 
 function utf8ToBase64(str) {
@@ -236,13 +270,28 @@ function renderPress(articles) {
 function renderVideos(videos) {
   const grid = $("feedGrid");
   const empty = $("emptyState");
+  const watchedMap = getWatchedMap();
 
-  if (!videos || videos.length === 0) {
+  const visibleList = state.hideWatched
+    ? (videos || []).filter((v) => !watchedMap[v.video_id])
+    : (videos || []);
+
+  // Update hide-watched button state & counter against full loaded feed
+  const allLoadedVideos = state.feedData?.videos || videos || [];
+  const watchedInFeed = allLoadedVideos.filter((v) => watchedMap[v.video_id]).length;
+  $("watchedCount").textContent = String(watchedInFeed);
+  $("hideWatchedBtn").classList.toggle("active", state.hideWatched);
+  $("hideWatchedBtn").setAttribute("aria-pressed", String(state.hideWatched));
+
+  if (!visibleList || visibleList.length === 0) {
     grid.innerHTML = "";
     empty.classList.remove("hidden");
     if (state.feedData?.is_refreshing) {
       $("emptyTitle").textContent = "Ingestando y verificando vídeos recientes…";
       $("emptySubtitle").textContent = "Comprobando feeds RSS, enlaces válidos y curación editorial.";
+    } else if (state.hideWatched && (videos || []).length > 0) {
+      $("emptyTitle").textContent = "Ya has visto todos los vídeos de esta vista.";
+      $("emptySubtitle").textContent = "Desactiva «Ocultar vistos» o cambia a «Todos los verificados».";
     } else {
       $("emptyTitle").textContent = "No hay vídeos para este filtro.";
       $("emptySubtitle").textContent = "Cambia de etiqueta, cambia a «Todos los verificados» o pulsa «Actualizar».";
@@ -251,8 +300,9 @@ function renderVideos(videos) {
   }
 
   empty.classList.add("hidden");
-  grid.innerHTML = videos
+  grid.innerHTML = visibleList
     .map((v) => {
+      const watched = Boolean(watchedMap[v.video_id]);
       const dur = formatDuration(v.duration_seconds);
       const rigorClass = v.rigor_score >= 8 ? "rigor-high" : v.rigor_score >= 6 ? "rigor-mid" : "";
       const sourceLabel = v.matched_keyword
@@ -270,9 +320,10 @@ function renderVideos(videos) {
         .join("");
 
       return `
-        <article class="video-card" data-video-id="${escapeHtml(v.video_id)}">
+        <article class="video-card ${watched ? "is-watched" : ""}" data-video-id="${escapeHtml(v.video_id)}">
           <div class="thumb-wrap" data-open-video="${escapeHtml(v.video_id)}">
             <img src="${escapeHtml(v.thumbnail_url)}" alt="${escapeHtml(v.title)}" loading="lazy" />
+            ${watched ? `<span class="watched-banner">✓ Visto</span><span class="watched-bar"></span>` : ""}
             <div class="thumb-play"><span class="thumb-play-circle">▶</span></div>
             <span class="source-badge">${escapeHtml(sourceLabel)}</span>
             ${dur ? `<span class="duration-badge">${dur}</span>` : ""}
@@ -290,25 +341,44 @@ function renderVideos(videos) {
             ${pressHtml}
             <div class="card-footer">
               <div class="card-tags">${tagsHtml}</div>
-              <button
-                class="block-btn"
-                data-block-channel="${escapeHtml(v.channel_id)}"
-                data-block-name="${escapeHtml(v.channel_name)}"
-                title="Ocultar y bloquear este canal en futuras actualizaciones"
-              >
-                Bloquear canal
-              </button>
+              <div class="card-footer-actions">
+                <button
+                  class="watched-toggle-btn"
+                  data-toggle-watched="${escapeHtml(v.video_id)}"
+                  title="${watched ? "Marcar como no visto" : "Marcar como visto"}"
+                >
+                  ${watched ? "No visto" : "✓ Visto"}
+                </button>
+                <button
+                  class="block-btn"
+                  data-block-channel="${escapeHtml(v.channel_id)}"
+                  data-block-name="${escapeHtml(v.channel_name)}"
+                  title="Ocultar y bloquear este canal en futuras actualizaciones"
+                >
+                  Bloquear
+                </button>
+              </div>
             </div>
           </div>
         </article>`;
     })
     .join("");
 
-  const byId = new Map(videos.map((v) => [v.video_id, v]));
+  const byId = new Map(visibleList.map((v) => [v.video_id, v]));
   grid.querySelectorAll("[data-open-video]").forEach((el) => {
     el.addEventListener("click", () => {
       const video = byId.get(el.dataset.openVideo);
       if (video) openPlayer(video);
+    });
+  });
+
+  grid.querySelectorAll("[data-toggle-watched]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const vid = btn.dataset.toggleWatched;
+      const next = !isWatched(vid);
+      setVideoWatched(vid, next);
+      rerenderCurrentView();
     });
   });
 
@@ -318,6 +388,14 @@ function renderVideos(videos) {
       await blockChannel(btn.dataset.blockChannel, btn.dataset.blockName);
     });
   });
+}
+
+function rerenderCurrentView() {
+  if (state.mode === "static") {
+    renderStaticFeedView();
+  } else if (state.feedData) {
+    renderVideos(state.feedData.videos || []);
+  }
 }
 
 function updateHeaderStatus(data, featuredCount, allCount) {
@@ -500,8 +578,19 @@ async function triggerManualRefresh() {
 }
 
 /* === Player Modal === */
+function updatePlayerWatchedButton() {
+  if (!state.currentVideo) return;
+  const watched = isWatched(state.currentVideo.video_id);
+  $("playerToggleWatchedBtn").textContent = watched ? "Marcar no visto" : "Marcar visto";
+}
+
 function openPlayer(video) {
   state.currentVideo = video;
+  // Automatically mark video as watched when opened
+  setVideoWatched(video.video_id, true);
+  rerenderCurrentView();
+  updatePlayerWatchedButton();
+
   $("playerTitle").textContent = video.title;
   $("playerChannel").textContent = video.channel_name;
   $("playerDate").textContent = ` · ${formatRelativeTime(video.published_at)} · Rigor ${video.rigor_score}/10`;
@@ -822,6 +911,11 @@ function initEvents() {
     if (state.mode === "local") loadFeed();
     else renderStaticFeedView();
   });
+  $("hideWatchedBtn").addEventListener("click", () => {
+    state.hideWatched = !state.hideWatched;
+    localStorage.setItem("focofeed-hide-watched", state.hideWatched ? "1" : "0");
+    rerenderCurrentView();
+  });
 
   let searchTimer;
   $("searchInput").addEventListener("input", (e) => {
@@ -842,6 +936,14 @@ function initEvents() {
   $("closePlayerBtn").addEventListener("click", closePlayer);
   $("playerModal").addEventListener("click", (e) => {
     if (e.target === $("playerModal")) closePlayer();
+  });
+  $("playerToggleWatchedBtn").addEventListener("click", () => {
+    if (!state.currentVideo) return;
+    const next = !isWatched(state.currentVideo.video_id);
+    setVideoWatched(state.currentVideo.video_id, next);
+    updatePlayerWatchedButton();
+    rerenderCurrentView();
+    showToast(next ? "Vídeo marcado como visto." : "Vídeo marcado como no visto.");
   });
   $("playerBlockBtn").addEventListener("click", () => {
     if (state.currentVideo) blockChannel(state.currentVideo.channel_id, state.currentVideo.channel_name);

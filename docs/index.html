@@ -48,12 +48,17 @@
   <main class="container">
     <!-- Status & Schedule Bar -->
     <section class="status-bar" aria-label="Estado de actualización">
-      <div class="view-tabs" role="tablist">
-        <button id="tabFeatured" class="tab-btn active" role="tab" aria-selected="true">
-          Destacados <span id="countFeatured" class="pill-count">0</span>
-        </button>
-        <button id="tabAll" class="tab-btn" role="tab" aria-selected="false">
-          Todos los verificados <span id="countAll" class="pill-count">0</span>
+      <div class="view-controls">
+        <div class="view-tabs" role="tablist">
+          <button id="tabFeatured" class="tab-btn active" role="tab" aria-selected="true">
+            Destacados <span id="countFeatured" class="pill-count">0</span>
+          </button>
+          <button id="tabAll" class="tab-btn" role="tab" aria-selected="false">
+            Todos los verificados <span id="countAll" class="pill-count">0</span>
+          </button>
+        </div>
+        <button id="hideWatchedBtn" class="btn btn-sm btn-ghost" aria-pressed="false" title="Ocultar vídeos ya marcados como vistos">
+          Ocultar vistos <span id="watchedCount" class="pill-count">0</span>
         </button>
       </div>
 
@@ -114,6 +119,9 @@
             <span id="playerDate" class="muted-sm"></span>
           </div>
           <div class="player-actions">
+            <button id="playerToggleWatchedBtn" class="btn btn-sm btn-ghost">
+              Marcar no visto
+            </button>
             <a id="playerExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-ghost">
               Abrir en YouTube ↗
             </a>

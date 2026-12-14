@@ -2,8 +2,11 @@ name: Actualizar FocoFeed (08:00 y 20:00)
 
 on:
   schedule:
-    # Cubre horario de invierno (UTC+1 -> 07/19) y verano (UTC+2 -> 06/18) en Europe/Madrid
-    - cron: "0 6,7,18,19 * * *"
+    # Evitamos el minuto :00 por congestión de la cola cron de GitHub Actions.
+    # Invierno (CET, UTC+1) -> 08:05 y 20:05 Europe/Madrid
+    - cron: "5 7,19 * * *"
+    # Verano (CEST, UTC+2) -> 08:05 y 20:05 Europe/Madrid
+    - cron: "5 6,18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,16 +20,19 @@ jobs:
   update-feed:
     runs-on: ubuntu-latest
     steps:
-      - name: Comprobar hora exacta en Europe/Madrid (08:00 / 20:00)
+      - name: Validar horario de invierno/verano (Europe/Madrid)
         id: timecheck
         run: |
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          HOUR=$(TZ="Europe/Madrid" date +%H)
-          echo "Hora actual en Europe/Madrid: ${HOUR}:00"
-          if [ "$HOUR" = "08" ] || [ "$HOUR" = "20" ]; then
+          OFFSET=$(TZ="Europe/Madrid" date +%z)
+          SCHED="${{ github.event.schedule }}"
+          echo "Offset Europe/Madrid: $OFFSET | Cron disparado: $SCHED"
+          if [ "$OFFSET" = "+0100" ] && [ "$SCHED" = "5 7,19 * * *" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ "$OFFSET" = "+0200" ] && [ "$SCHED" = "5 6,18 * * *" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

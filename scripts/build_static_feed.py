@@ -44,11 +44,11 @@ def compute_next_scheduled_run(hours: list[int], tz_name: str) -> str:
     now = datetime.now(tz)
     sorted_hours = sorted(set(h for h in hours if 0 <= int(h) <= 23)) or [8, 20]
     for h in sorted_hours:
-        cand = now.replace(hour=h, minute=0, second=0, microsecond=0)
+        cand = now.replace(hour=h, minute=5, second=0, microsecond=0)
         if cand > now:
             return cand.isoformat()
     tomorrow = now + timedelta(days=1)
-    return tomorrow.replace(hour=sorted_hours[0], minute=0, second=0, microsecond=0).isoformat()
+    return tomorrow.replace(hour=sorted_hours[0], minute=5, second=0, microsecond=0).isoformat()
 
 
 async def build_feed() -> dict[str, Any]:
