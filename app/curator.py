@@ -153,27 +153,39 @@ def curate_locally(
     press_articles: list[dict[str, Any]],
     max_featured: int,
 ) -> tuple[list[dict[str, Any]], str]:
-    """Deterministic fallback curator when GEMINI_API_KEY is not configured or unavailable."""
+    """Deterministic curator with transparent per-video rigor score explanations."""
     scored: list[dict[str, Any]] = []
     for v in videos:
         title = v["title"]
         ch_lower = v["channel_name"].lower()
         score = 6
+        reasons: list[str] = ["Base 6 (enlace verificado, no Short)"]
 
         if ch_lower in TRUSTED_HIGH_RIGOR_CHANNELS:
             score += 2
+            reasons.append("+2 canal de referencia")
         if v.get("source_type") == "rss":
             score += 1
+            reasons.append("+1 canal seguido por RSS")
+        elif v.get("matched_keyword"):
+            reasons.append(f"descubierto por keyword «{v['matched_keyword']}»")
+
+        dur = v.get("duration_seconds")
+        if dur and dur >= 600 and ch_lower not in TRUSTED_HIGH_RIGOR_CHANNELS:
+            score += 1
+            reasons.append(f"+1 formato largo ({dur // 60} min)")
 
         rel_title, rel_url = _match_press_article(v, press_articles)
         if rel_title:
             score += 1
+            reasons.append("+1 contrastado con prensa del día")
 
         # Anti-clickbait heuristic
         is_discarded = False
         discard_reason = ""
         if CLICKBAIT_PATTERNS.search(title):
             score -= 3
+            reasons.append("-3 titular con tono sensacionalista")
             if ch_lower not in TRUSTED_HIGH_RIGOR_CHANNELS:
                 is_discarded = True
                 discard_reason = "Titular sensacionalista detectado por filtro anti-humo"
@@ -181,12 +193,18 @@ def curate_locally(
         caps_words = [w for w in title.split() if len(w) >= 4 and w.isupper()]
         if len(caps_words) >= 4 and ch_lower not in TRUSTED_HIGH_RIGOR_CHANNELS:
             score -= 2
+            reasons.append("-2 abuso de mayúsculas en el titular")
 
+        raw_score = score
         score = max(1, min(10, score))
+        if raw_score > 10:
+            reasons.append("tope 10/10")
+
         tags = _infer_tags(f"{title} {v.get('description', '')[:300]}")
 
         item = dict(v)
         item["rigor_score"] = score
+        item["rigor_reason"] = " · ".join(reasons)
         item["is_discarded"] = is_discarded
         item["discard_reason"] = discard_reason
         item["is_featured"] = False

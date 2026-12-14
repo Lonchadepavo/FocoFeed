@@ -577,6 +577,9 @@ a {
 }
 
 .rigor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 0.72rem;
   font-weight: 700;
   padding: 2px 7px;
@@ -585,6 +588,33 @@ a {
   color: var(--text-muted);
   border: 1px solid var(--border);
   flex-shrink: 0;
+  cursor: pointer;
+  font-family: inherit;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.rigor-badge:hover {
+  filter: brightness(1.15);
+}
+
+.rigor-badge-info {
+  font-size: 0.68rem;
+  opacity: 0.8;
+}
+
+.rigor-reason-box {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--good);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+.rigor-reason-box strong {
+  color: var(--text);
 }
 
 .rigor-high {

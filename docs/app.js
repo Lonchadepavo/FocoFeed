@@ -267,6 +267,19 @@ function renderPress(articles) {
     .join("");
 }
 
+function getRigorReason(video) {
+  if (video.rigor_reason && video.rigor_reason.trim()) {
+    return video.rigor_reason.trim();
+  }
+  // Fallback for cached feed entries generated before rigor_reason existed
+  const parts = ["Base 6 (enlace verificado, no Short)"];
+  if (video.source_type === "rss") parts.push("+1 canal seguido por RSS");
+  else if (video.matched_keyword) parts.push(`descubierto por keyword «${video.matched_keyword}»`);
+  if (video.related_press_title) parts.push("+1 contrastado con prensa del día");
+  if ((video.rigor_score || 0) >= 8) parts.push("+2 canal de referencia");
+  return parts.join(" · ");
+}
+
 function renderVideos(videos) {
   const grid = $("feedGrid");
   const empty = $("emptyState");
@@ -315,6 +328,7 @@ function renderVideos(videos) {
         ? `<div class="press-ref">Prensa: <a href="${escapeHtml(v.related_press_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(v.related_press_title)}</a></div>`
         : "";
 
+      const rigorReason = getRigorReason(v);
       const tagsHtml = (v.tags || [])
         .map((t) => `<span class="mini-tag">${escapeHtml(t)}</span>`)
         .join("");
@@ -333,9 +347,20 @@ function renderVideos(videos) {
             <div class="card-channel-row">
               <span class="channel-name">${escapeHtml(v.channel_name)}</span>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                <span class="rigor-badge ${rigorClass}" title="Rigor técnico estimado">${v.rigor_score}/10</span>
+                <button
+                  type="button"
+                  class="rigor-badge ${rigorClass}"
+                  data-toggle-rigor="${escapeHtml(v.video_id)}"
+                  title="Rigor ${v.rigor_score}/10: ${escapeHtml(rigorReason)} (clic para ver detalle)"
+                  aria-expanded="false"
+                >
+                  ${v.rigor_score}/10 <span class="rigor-badge-info">ⓘ</span>
+                </button>
                 <span>${formatRelativeTime(v.published_at)}</span>
               </div>
+            </div>
+            <div class="rigor-reason-box hidden" data-rigor-detail="${escapeHtml(v.video_id)}">
+              <strong>Por qué ${v.rigor_score}/10:</strong> ${escapeHtml(rigorReason)}
             </div>
             <p class="card-summary">${escapeHtml(v.ai_summary || "")}</p>
             ${pressHtml}
@@ -369,6 +394,17 @@ function renderVideos(videos) {
     el.addEventListener("click", () => {
       const video = byId.get(el.dataset.openVideo);
       if (video) openPlayer(video);
+    });
+  });
+
+  grid.querySelectorAll("[data-toggle-rigor]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const vid = btn.dataset.toggleRigor;
+      const box = grid.querySelector(`[data-rigor-detail="${CSS.escape(vid)}"]`);
+      if (!box) return;
+      const isHidden = box.classList.toggle("hidden");
+      btn.setAttribute("aria-expanded", String(!isHidden));
     });
   });
 
@@ -594,6 +630,7 @@ function openPlayer(video) {
   $("playerTitle").textContent = video.title;
   $("playerChannel").textContent = video.channel_name;
   $("playerDate").textContent = ` · ${formatRelativeTime(video.published_at)} · Rigor ${video.rigor_score}/10`;
+  $("playerRigorReason").innerHTML = `<strong>Rigor ${video.rigor_score}/10:</strong> ${escapeHtml(getRigorReason(video))}`;
   $("playerSummary").textContent = video.ai_summary || video.description || "";
   $("playerExternalLink").href = video.url;
   $("playerIframe").src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.video_id)}?autoplay=1&rel=0`;

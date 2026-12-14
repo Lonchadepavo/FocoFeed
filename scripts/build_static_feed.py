@@ -174,6 +174,7 @@ async def build_feed() -> dict[str, Any]:
             "view_count": v.get("view_count"),
             "embeddable": bool(v.get("embeddable", True)),
             "rigor_score": int(v.get("rigor_score", 6)),
+            "rigor_reason": v.get("rigor_reason", ""),
             "is_featured": bool(v.get("is_featured", False)),
             "ai_summary": v.get("ai_summary", ""),
             "tags": v.get("tags", []),

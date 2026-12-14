@@ -128,6 +128,7 @@ def init_db() -> None:
                 is_verified INTEGER NOT NULL DEFAULT 1,
                 is_short INTEGER NOT NULL DEFAULT 0,
                 rigor_score INTEGER NOT NULL DEFAULT 5,
+                rigor_reason TEXT DEFAULT '',
                 is_featured INTEGER NOT NULL DEFAULT 0,
                 is_discarded INTEGER NOT NULL DEFAULT 0,
                 discard_reason TEXT DEFAULT '',
@@ -160,6 +161,11 @@ def init_db() -> None:
             );
             """
         )
+
+        # Lightweight schema migration for existing SQLite databases
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(videos)").fetchall()}
+        if "rigor_reason" not in cols:
+            conn.execute("ALTER TABLE videos ADD COLUMN rigor_reason TEXT DEFAULT ''")
 
         # Seed defaults only on first initialization
         seeded = conn.execute("SELECT value FROM app_meta WHERE key = 'seeded_v1'").fetchone()
@@ -408,12 +414,12 @@ def save_curated_videos(run_id: int, videos: list[dict[str, Any]], reset_feature
                     video_id, title, url, channel_id, channel_name, published_at,
                     thumbnail_url, description, source_type, matched_keyword,
                     duration_seconds, view_count, embeddable, is_verified, is_short,
-                    rigor_score, is_featured, is_discarded, discard_reason,
+                    rigor_score, rigor_reason, is_featured, is_discarded, discard_reason,
                     ai_summary, tags_json, story_group,
                     related_press_title, related_press_url, curated_by,
                     last_seen_run_id, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(video_id) DO UPDATE SET
                     title = excluded.title,
                     thumbnail_url = excluded.thumbnail_url,
@@ -426,6 +432,7 @@ def save_curated_videos(run_id: int, videos: list[dict[str, Any]], reset_feature
                     is_verified = excluded.is_verified,
                     is_short = excluded.is_short,
                     rigor_score = excluded.rigor_score,
+                    rigor_reason = excluded.rigor_reason,
                     is_featured = excluded.is_featured,
                     is_discarded = excluded.is_discarded,
                     discard_reason = excluded.discard_reason,
@@ -455,6 +462,7 @@ def save_curated_videos(run_id: int, videos: list[dict[str, Any]], reset_feature
                     1 if v.get("is_verified", True) else 0,
                     1 if v.get("is_short", False) else 0,
                     int(v.get("rigor_score", 6)),
+                    v.get("rigor_reason", ""),
                     1 if v.get("is_featured", False) else 0,
                     1 if v.get("is_discarded", False) else 0,
                     v.get("discard_reason", ""),
