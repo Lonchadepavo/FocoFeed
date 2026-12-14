@@ -21,6 +21,10 @@ DEFAULT_YT_CHANNELS = [
     ("UCogrSQkBJn1KF0N9I4oM7eQ", "Fraser Cain", "Astronomía, exploración y entrevistas técnicas"),
     ("UCurxSOUxQszWp-5juh48wmg", "Frontera Espacial", "Actualidad aeroespacial en español"),
     ("UCch5At0S1Q-qqCM3iilFI5w", "Control de Misión", "Divulgación y noticias espaciales en español"),
+    ("UCuCeO7D60_urvIFmaax22NQ", "CDM Extra", "Noticias rápidas y actualidad espacial (Control de Misión)"),
+    ("UC65IX-jCCdgZcpklAguFFJA", "CdeCiencia News", "Noticias de ciencia y espacio en español"),
+    ("UC-2A6Z4k5-AJBLO_wDA-ZUg", "Astrum Español", "Astronomía, sistema solar y exploración espacial en español"),
+    ("UC8zqCEvaRwHcfz3IhjhMMxQ", "NASA en Español", "Canal oficial de la NASA en español"),
 ]
 
 DEFAULT_KEYWORDS = [

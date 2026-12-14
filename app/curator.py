@@ -47,6 +47,10 @@ TRUSTED_HIGH_RIGOR_CHANNELS = {
     "fraser cain",
     "frontera espacial",
     "control de misión",
+    "cdm extra",
+    "cdeciencia news",
+    "astrum español",
+    "nasa en español",
     "spacex",
 }
 

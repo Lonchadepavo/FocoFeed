@@ -68,6 +68,26 @@
       "channel_id": "UCch5At0S1Q-qqCM3iilFI5w",
       "name": "Control de Misión",
       "notes": "Divulgación y noticias espaciales en español"
+    },
+    {
+      "channel_id": "UCuCeO7D60_urvIFmaax22NQ",
+      "name": "CDM Extra",
+      "notes": "Noticias rápidas y actualidad espacial (Control de Misión)"
+    },
+    {
+      "channel_id": "UC65IX-jCCdgZcpklAguFFJA",
+      "name": "CdeCiencia News",
+      "notes": "Noticias de ciencia y espacio en español"
+    },
+    {
+      "channel_id": "UC-2A6Z4k5-AJBLO_wDA-ZUg",
+      "name": "Astrum Español",
+      "notes": "Astronomía, sistema solar y exploración espacial en español"
+    },
+    {
+      "channel_id": "UC8zqCEvaRwHcfz3IhjhMMxQ",
+      "name": "NASA en Español",
+      "notes": "Canal oficial de la NASA en español"
     }
   ],
   "keywords": [
