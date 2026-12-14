@@ -402,6 +402,16 @@ async function loadFeed() {
 
   // Static / GitHub Pages mode
   try {
+    if (getGhToken()) {
+      try {
+        const file = await ghApi(`/repos/${getGhRepo()}/contents/docs/feed.json?ref=main`);
+        state.feedData = JSON.parse(base64ToUtf8(file.content));
+        renderStaticFeedView();
+        return;
+      } catch {
+        // Fallback to static Pages feed.json
+      }
+    }
     const resp = await fetch(`./feed.json?t=${Date.now()}`, { cache: "no-store" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     state.feedData = await resp.json();
@@ -412,8 +422,8 @@ async function loadFeed() {
 }
 
 async function pollGitHubWorkflow(repo, dispatchedAtMs) {
-  for (let i = 0; i < 36; i++) {
-    await new Promise((r) => setTimeout(r, 4000));
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 3500));
     try {
       const runs = await ghApi(`/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=3`);
       const latest = (runs.workflow_runs || []).find(
@@ -423,8 +433,8 @@ async function pollGitHubWorkflow(repo, dispatchedAtMs) {
       if (latest.status === "completed") {
         setRefreshingUI(false);
         if (latest.conclusion === "success") {
-          showToast("Workflow completado. Recargando portada actualizada…", 4500);
-          setTimeout(loadFeed, 6000);
+          showToast("Feed actualizado. Cargando la nueva edición…", 3500);
+          await loadFeed();
         } else {
           showToast(`El workflow terminó con estado: ${latest.conclusion}.`, 5000);
         }
