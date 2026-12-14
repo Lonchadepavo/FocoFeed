@@ -178,7 +178,7 @@ def curate_locally(
         rel_title, rel_url = _match_press_article(v, press_articles)
         if rel_title:
             score += 1
-            reasons.append("+1 contrastado con prensa del día")
+            reasons.append("+1 coincide con noticia de prensa del día")
 
         # Anti-clickbait heuristic
         is_discarded = False

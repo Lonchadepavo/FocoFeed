@@ -275,7 +275,7 @@ function getRigorReason(video) {
   const parts = ["Base 6 (enlace verificado, no Short)"];
   if (video.source_type === "rss") parts.push("+1 canal seguido por RSS");
   else if (video.matched_keyword) parts.push(`descubierto por keyword «${video.matched_keyword}»`);
-  if (video.related_press_title) parts.push("+1 contrastado con prensa del día");
+  if (video.related_press_title) parts.push("+1 coincide con noticia de prensa del día");
   if ((video.rigor_score || 0) >= 8) parts.push("+2 canal de referencia");
   return parts.join(" · ");
 }
