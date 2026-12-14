@@ -329,12 +329,12 @@ function updateHeaderStatus(data, featuredCount, allCount) {
   $("tabAll").classList.toggle("active", state.view === "all");
 
   const run = data.latest_run;
+  const integ = data.integrations || {};
   if (run && run.finished_at) {
     $("lastUpdateText").textContent = `Actualizado ${formatRelativeTime(run.finished_at)} (${formatClock(run.finished_at)})`;
-    const isGemini = (run.curator_mode || "").startsWith("gemini:");
-    $("curatorBadge").textContent = isGemini
-      ? `Editor: ${run.curator_mode.replace("gemini:", "")}`
-      : "Editor: Modo local";
+    $("curatorBadge").textContent = integ.youtube_api_configured
+      ? "RSS + YouTube API"
+      : "RSS verificados";
   } else if (data.is_refreshing) {
     $("lastUpdateText").textContent = "Primera actualización en curso…";
   }
@@ -348,21 +348,6 @@ function updateHeaderStatus(data, featuredCount, allCount) {
     : `Auto: ${schedHours}`;
 
   if (state.mode === "local") setRefreshingUI(Boolean(data.is_refreshing));
-
-  const integ = data.integrations || {};
-  const missing = [];
-  if (!integ.gemini_configured) missing.push("<strong>Gemini</strong> (Editor Jefe IA)");
-  if (!integ.youtube_api_configured) missing.push("<strong>YouTube Data API v3</strong> (descubrimiento por palabras clave)");
-  if (missing.length && !state.hintDismissed) {
-    const where =
-      state.mode === "static"
-        ? "añadiéndolas en GitHub Secrets"
-        : "añadiendo tus claves gratuitas";
-    $("setupHintText").innerHTML = `Funcionando con RSS verificados. Puedes activar ${missing.join(" y ")} ${where}.`;
-    $("setupHint").classList.remove("hidden");
-  } else {
-    $("setupHint").classList.add("hidden");
-  }
 
   clearTimeout(state.pollTimer);
   if (state.mode === "local" && data.is_refreshing) {
@@ -763,13 +748,7 @@ function renderConfigLocal(cfg) {
   $("cfgScheduleInfo").textContent = `${hrs} (${cfg.schedule?.timezone || "local"})`;
   $("setTopicName").value = cfg.topic_name || "Sector Aeroespacial";
   $("setMaxFeatured").value = cfg.settings?.max_featured_videos || 8;
-  $("setGeminiModel").value = cfg.settings?.gemini_model || "gemini-2.5-flash";
-  $("setGeminiKey").value = "";
   $("setYtKey").value = "";
-
-  const gStat = $("geminiKeyStatus");
-  gStat.textContent = cfg.settings?.gemini_configured ? "● Configurada" : "○ No configurada";
-  gStat.classList.toggle("ok", Boolean(cfg.settings?.gemini_configured));
 
   const yStat = $("ytKeyStatus");
   yStat.textContent = cfg.settings?.youtube_api_configured ? "● Configurada" : "○ No configurada";
@@ -807,12 +786,10 @@ function renderConfigStatic(cfg) {
   tokStat.classList.toggle("ok", hasTok);
 
   const integ = state.feedData?.integrations || {};
-  $("ghGeminiStatus").textContent = integ.gemini_configured ? `● Activo (${integ.gemini_model})` : "○ No configurado";
-  $("ghYtStatus").textContent = integ.youtube_api_configured ? "● Activo" : "○ No configurado";
+  $("ghYtStatus").textContent = integ.youtube_api_configured ? "● Activo" : "○ No configurado (usando solo RSS)";
 
   $("setTopicName").value = cfg.topic_name || "Sector Aeroespacial";
   $("setMaxFeatured").value = cfg.max_featured_videos || 8;
-  $("setGeminiModel").value = cfg.gemini_model || "gemini-2.5-flash";
 }
 
 /* === Event Bindings === */
@@ -851,11 +828,6 @@ function initEvents() {
   $("closePressBtn").addEventListener("click", () => $("pressPanel").classList.add("hidden"));
 
   $("configBtn").addEventListener("click", () => openConfig("keywords"));
-  $("openApiConfigBtn").addEventListener("click", () => openConfig("api"));
-  $("dismissHintBtn").addEventListener("click", () => {
-    state.hintDismissed = true;
-    $("setupHint").classList.add("hidden");
-  });
 
   $("closePlayerBtn").addEventListener("click", closePlayer);
   $("playerModal").addEventListener("click", (e) => {
@@ -981,18 +953,14 @@ function initEvents() {
     e.preventDefault();
     const topicName = $("setTopicName").value.trim();
     const maxFeatured = Number($("setMaxFeatured").value) || 8;
-    const geminiModel = $("setGeminiModel").value.trim();
 
     try {
       if (state.mode === "local") {
         const payload = {
           topic_name: topicName,
           max_featured_videos: maxFeatured,
-          gemini_model: geminiModel,
         };
-        const gKey = $("setGeminiKey").value.trim();
         const yKey = $("setYtKey").value.trim();
-        if (gKey) payload.gemini_api_key = gKey;
         if (yKey) payload.youtube_api_key = yKey;
         await apiLocal("/api/settings", { method: "PUT", body: JSON.stringify(payload) });
         showToast("Ajustes guardados. Pulsa «Actualizar» para aplicarlos.");
@@ -1002,8 +970,7 @@ function initEvents() {
         const cfg = await readStaticConfig();
         if (topicName) cfg.topic_name = topicName;
         cfg.max_featured_videos = Math.max(3, Math.min(20, maxFeatured));
-        if (geminiModel) cfg.gemini_model = geminiModel;
-        await saveStaticConfig(cfg, "chore(config): actualizar ajustes editoriales");
+        await saveStaticConfig(cfg, "chore(config): actualizar ajustes del feed");
         showToast("Ajustes guardados en config.json. Pulsa «Actualizar» para regenerar el feed.");
         await loadConfig();
       }

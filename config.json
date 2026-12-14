@@ -3,7 +3,6 @@
   "github_repo": "Lonchadepavo/FocoFeed",
   "max_featured_videos": 8,
   "lookback_hours": 72,
-  "gemini_model": "gemini-2.5-flash",
   "schedule_hours": [8, 20],
   "timezone": "Europe/Madrid",
   "channels": [

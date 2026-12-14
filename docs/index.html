@@ -50,7 +50,7 @@
     <section class="status-bar" aria-label="Estado de actualización">
       <div class="view-tabs" role="tablist">
         <button id="tabFeatured" class="tab-btn active" role="tab" aria-selected="true">
-          Selección del Editor <span id="countFeatured" class="pill-count">0</span>
+          Destacados <span id="countFeatured" class="pill-count">0</span>
         </button>
         <button id="tabAll" class="tab-btn" role="tab" aria-selected="false">
           Todos los verificados <span id="countAll" class="pill-count">0</span>
@@ -58,21 +58,12 @@
       </div>
 
       <div class="status-meta">
-        <span id="curatorBadge" class="meta-chip" title="Motor de curación editorial">Editor: —</span>
+        <span id="curatorBadge" class="meta-chip" title="Fuentes activas">RSS verificados</span>
         <span id="lastUpdateText" class="meta-text">Cargando…</span>
         <span class="meta-sep">·</span>
         <span id="nextRunText" class="meta-text" title="Actualización automática diaria a las 08:00 y 20:00">Auto: 08:00 y 20:00</span>
       </div>
     </section>
-
-    <!-- Subtle setup hint banner (dismissible) -->
-    <div id="setupHint" class="hint-banner hidden">
-      <div id="setupHintText"></div>
-      <div class="hint-actions">
-        <button id="openApiConfigBtn" class="btn btn-sm btn-ghost">Configurar</button>
-        <button id="dismissHintBtn" class="btn btn-sm btn-ghost" aria-label="Ocultar aviso">✕</button>
-      </div>
-    </div>
 
     <!-- Collapsible Space Press Context Strip -->
     <section id="pressPanel" class="press-panel hidden" aria-label="Contexto de prensa del día">
@@ -210,18 +201,14 @@
 
           <!-- Static / GitHub Pages mode panel -->
           <div id="githubModeBox" class="gh-box hidden">
-            <div class="gh-status-grid">
+            <div class="gh-status-grid" style="grid-template-columns:1fr;">
               <div class="gh-stat">
-                <span class="muted-sm">Gemini (GitHub Secret)</span>
-                <strong id="ghGeminiStatus">—</strong>
-              </div>
-              <div class="gh-stat">
-                <span class="muted-sm">YouTube API (GitHub Secret)</span>
+                <span class="muted-sm">YouTube Data API v3 (GitHub Secret opcional para palabras clave)</span>
                 <strong id="ghYtStatus">—</strong>
               </div>
             </div>
             <p class="muted-sm" style="margin-bottom:10px;">
-              Tus claves <code>GEMINI_API_KEY</code> y <code>YOUTUBE_API_KEY</code> se configuran de forma privada en
+              Tu clave privada <code>YOUTUBE_API_KEY</code> se configura en
               <a id="ghSecretsLink" href="https://github.com/Lonchadepavo/FocoFeed/settings/secrets/actions" target="_blank" rel="noopener noreferrer">GitHub → Settings → Secrets → Actions ↗</a>.
               También puedes lanzar una actualización manual en
               <a id="ghActionsLink" href="https://github.com/Lonchadepavo/FocoFeed/actions/workflows/update-feed.yml" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>.
@@ -242,27 +229,19 @@
             </form>
           </div>
 
-          <!-- Local FastAPI mode panel -->
+          <!-- Editorial & Local settings panel -->
           <form id="settingsForm" class="settings-form">
             <label>
               <span>Temática del feed</span>
               <input id="setTopicName" type="text" placeholder="Sector Aeroespacial" />
             </label>
             <label>
-              <span>Máximo de recomendaciones en portada (Editor Jefe)</span>
+              <span>Máximo de vídeos en Destacados</span>
               <input id="setMaxFeatured" type="number" min="3" max="20" value="8" />
-            </label>
-            <label>
-              <span>Modelo Gemini (Structured Outputs)</span>
-              <input id="setGeminiModel" type="text" placeholder="gemini-2.5-flash" />
             </label>
             <div id="localKeysGroup" class="settings-form">
               <label>
-                <span>GEMINI_API_KEY <span id="geminiKeyStatus" class="status-dot-label"></span></span>
-                <input id="setGeminiKey" type="password" placeholder="Pega nueva clave (dejar vacío para mantener la actual)" autocomplete="off" />
-              </label>
-              <label>
-                <span>YOUTUBE_API_KEY <span id="ytKeyStatus" class="status-dot-label"></span></span>
+                <span>YOUTUBE_API_KEY (opcional) <span id="ytKeyStatus" class="status-dot-label"></span></span>
                 <input id="setYtKey" type="password" placeholder="Pega nueva clave (dejar vacío para mantener la actual)" autocomplete="off" />
               </label>
             </div>

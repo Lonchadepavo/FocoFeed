@@ -114,25 +114,33 @@ def _infer_tags(text: str) -> list[str]:
     return matched[:3]
 
 
+SPONSOR_OR_BOILERPLATE_RE = re.compile(
+    r"(\btry\b.{0,40}\bnow\b|sponsor|patreon|merch\b|subscribe|follow us|discount code|"
+    r"use code|get \d+%|sign up|check out my|support (this|us|the) channel|join this channel|"
+    r"twitter|instagram|discord|tiktok|facebook|affiliate|referral|timestamps?:|chapters?:|"
+    r"\b00:00\b|\b0:00\b|thank(s| you) to .{0,35} for)",
+    re.IGNORECASE,
+)
+
+
 def _build_local_summary(video: dict[str, Any], related_press_title: str) -> str:
     desc = (video.get("description") or "").strip()
-    # Strip URLs and promotional boilerplate from raw YouTube descriptions
+    # Strip URLs, hashtags, and timestamp blocks
     cleaned = re.sub(r"https?://\S+", "", desc)
+    cleaned = re.sub(r"#\w+", "", cleaned)
+    cleaned = re.sub(r"\b\d{1,2}:\d{2}(?::\d{2})?\b", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if len(s.strip()) >= 25]
-    useful = [
-        s
-        for s in sentences
-        if not re.search(r"(patreon|merch|subscribe|follow us|sponsor|discount code|twitter|instagram|discord)", s, re.I)
-    ]
+
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if len(s.strip()) >= 28]
+    useful = [s for s in sentences if not SPONSOR_OR_BOILERPLATE_RE.search(s)]
     if useful:
         snippet = " ".join(useful[:2])
         if len(snippet) > 210:
             snippet = snippet[:207].rstrip() + "…"
         return snippet
     if related_press_title:
-        return f"Cobertura en vídeo de {video['channel_name']} relacionada con la noticia: «{related_press_title[:120]}»."
-    return f"Análisis publicado por {video['channel_name']} sobre actualidad técnica del sector aeroespacial."
+        return f"Cobertura en vídeo de {video['channel_name']} relacionada con: «{related_press_title[:130]}»."
+    return f"Publicado por {video['channel_name']} sobre actualidad técnica del sector aeroespacial."
 
 
 def curate_locally(
@@ -182,7 +190,7 @@ def curate_locally(
         item["story_group"] = rel_title[:60] if rel_title else ""
         item["related_press_title"] = rel_title
         item["related_press_url"] = rel_url
-        item["curated_by"] = "local_fallback"
+        item["curated_by"] = "determinista"
         scored.append(item)
 
     # Pick top featured ensuring channel diversity (max 1 per channel first, then max 2)
@@ -212,7 +220,7 @@ def curate_locally(
         if featured_count >= max_featured:
             break
 
-    return scored, "local_fallback"
+    return scored, "determinista"
 
 
 def curate_with_gemini(

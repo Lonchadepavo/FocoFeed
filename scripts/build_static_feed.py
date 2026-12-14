@@ -20,7 +20,7 @@ sys.path.insert(0, str(BASE_DIR))
 
 from dotenv import load_dotenv
 
-from app.curator import ALLOWED_TAGS, curate_with_gemini
+from app.curator import ALLOWED_TAGS, curate_locally
 from app.ingest import (
     CHANNEL_ID_RE,
     fetch_press_rss_feeds,
@@ -62,8 +62,6 @@ async def build_feed() -> dict[str, Any]:
     schedule_hours = cfg.get("schedule_hours", [8, 20])
     tz_name = cfg.get("timezone", "Europe/Madrid")
 
-    gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    gemini_model = os.getenv("GEMINI_MODEL", "").strip() or cfg.get("gemini_model", "gemini-2.5-flash")
     youtube_api_key = os.getenv("YOUTUBE_API_KEY", "").strip()
 
     # Auto-resolve any newly added @handle or URL in config.json channels
@@ -153,13 +151,10 @@ async def build_feed() -> dict[str, Any]:
     print(f"[FocoFeed] Verificando enlaces y filtrando Shorts ({len(recent_candidates)} candidatos)...")
     verified_videos = await verify_and_filter_videos(recent_candidates, youtube_api_key=youtube_api_key)
 
-    print(f"[FocoFeed] Curando {len(verified_videos)} vídeos verificados (Gemini: {bool(gemini_api_key)})...")
-    curated_videos, curator_mode = curate_with_gemini(
+    print(f"[FocoFeed] Curando {len(verified_videos)} vídeos verificados (modo determinista)...")
+    curated_videos, curator_mode = curate_locally(
         verified_videos,
         press_articles,
-        gemini_api_key,
-        gemini_model,
-        topic_name,
         max_featured,
     )
 
@@ -222,8 +217,6 @@ async def build_feed() -> dict[str, Any]:
             "next_run": compute_next_scheduled_run(schedule_hours, tz_name),
         },
         "integrations": {
-            "gemini_configured": bool(gemini_api_key),
-            "gemini_model": gemini_model,
             "youtube_api_configured": bool(youtube_api_key),
         },
     }
