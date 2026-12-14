@@ -1,0 +1,101 @@
+{
+  "topic_name": "Sector Aeroespacial",
+  "github_repo": "Lonchadepavo/FocoFeed",
+  "max_featured_videos": 8,
+  "lookback_hours": 72,
+  "gemini_model": "gemini-2.5-flash",
+  "schedule_hours": [
+    8,
+    20
+  ],
+  "timezone": "Europe/Madrid",
+  "channels": [
+    {
+      "channel_id": "UCxzC4EngIsMrPmbm6Nxvb-A",
+      "name": "Scott Manley",
+      "notes": "Análisis técnico, propulsión y actualidad espacial"
+    },
+    {
+      "channel_id": "UC6uKrU_WqJ1R2HMTY3LIx5Q",
+      "name": "Everyday Astronaut",
+      "notes": "Cohetes, motores y divulgación profunda"
+    },
+    {
+      "channel_id": "UCSUu1lih2RifWkKtDOJdsBA",
+      "name": "NASASpaceflight",
+      "notes": "Cobertura diaria de lanzamientos y Starbase"
+    },
+    {
+      "channel_id": "UCBNHHEoiSF8pcLgqLKVugOw",
+      "name": "Marcus House",
+      "notes": "Resumen semanal de noticias del sector espacial"
+    },
+    {
+      "channel_id": "UCIBaDdAbGlFDeS33shmlD0A",
+      "name": "European Space Agency, ESA",
+      "notes": "Canal oficial de la Agencia Espacial Europea"
+    },
+    {
+      "channel_id": "UCLA_DiR1FfKNvjuUpBHmylQ",
+      "name": "NASA",
+      "notes": "Canal oficial de la NASA"
+    },
+    {
+      "channel_id": "UCryGec9PdUCLjpJW2mgCuLw",
+      "name": "NASA Jet Propulsion Laboratory",
+      "notes": "Misiones planetarias y robótica espacial"
+    },
+    {
+      "channel_id": "UCtI0Hodo5o5dUb67FeUjDeA",
+      "name": "SpaceX",
+      "notes": "Lanzamientos y actualizaciones oficiales de SpaceX"
+    },
+    {
+      "channel_id": "UCy6Q9UCG7Wa-N7nht2BFrHA",
+      "name": "CSI Starbase",
+      "notes": "Ingeniería forense de Starbase y Starship"
+    },
+    {
+      "channel_id": "UCogrSQkBJn1KF0N9I4oM7eQ",
+      "name": "Fraser Cain",
+      "notes": "Astronomía, exploración y entrevistas técnicas"
+    },
+    {
+      "channel_id": "UCurxSOUxQszWp-5juh48wmg",
+      "name": "Frontera Espacial",
+      "notes": "Actualidad aeroespacial en español"
+    },
+    {
+      "channel_id": "UCch5At0S1Q-qqCM3iilFI5w",
+      "name": "Control de Misión",
+      "notes": "Divulgación y noticias espaciales en español"
+    }
+  ],
+  "keywords": [
+    "SpaceX Starship",
+    "ESA Ariane 6",
+    "NASA Artemis Lunar Gateway",
+    "ECLSS spacecraft life support",
+    "Rocket Lab Neutron",
+    "Blue Origin New Glenn"
+  ],
+  "press_feeds": [
+    {
+      "name": "SpaceNews",
+      "url": "https://spacenews.com/feed/"
+    },
+    {
+      "name": "European Spaceflight",
+      "url": "https://europeanspaceflight.com/feed/"
+    },
+    {
+      "name": "Ars Technica Space",
+      "url": "https://arstechnica.com/space/feed/"
+    },
+    {
+      "name": "NASASpaceflight",
+      "url": "https://www.nasaspaceflight.com/feed/"
+    }
+  ],
+  "blocked_channels": []
+}

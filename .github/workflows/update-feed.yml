@@ -1,0 +1,71 @@
+name: Actualizar FocoFeed (08:00 y 20:00)
+
+on:
+  schedule:
+    # Cubre horario de invierno (UTC+1 -> 07/19) y verano (UTC+2 -> 06/18) en Europe/Madrid
+    - cron: "0 6,7,18,19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: focofeed-update
+  cancel-in-progress: false
+
+jobs:
+  update-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar hora exacta en Europe/Madrid (08:00 / 20:00)
+        id: timecheck
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          HOUR=$(TZ="Europe/Madrid" date +%H)
+          echo "Hora actual en Europe/Madrid: ${HOUR}:00"
+          if [ "$HOUR" = "08" ] || [ "$HOUR" = "20" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repositorio
+        if: steps.timecheck.outputs.run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        if: steps.timecheck.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Instalar dependencias
+        if: steps.timecheck.outputs.run == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Ingestar, verificar enlaces y curar feed
+        if: steps.timecheck.outputs.run == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python scripts/build_static_feed.py
+
+      - name: Publicar docs/feed.json actualizado
+        if: steps.timecheck.outputs.run == 'true'
+        run: |
+          git config user.name "FocoFeed Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/feed.json docs/config.json config.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios nuevos en el feed."
+          else
+            TIMESTAMP=$(TZ="Europe/Madrid" date +"%Y-%m-%d %H:%M")
+            git commit -m "chore(feed): actualización automática ${TIMESTAMP}"
+            git pull --rebase origin main
+            git push origin main
+          fi

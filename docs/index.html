@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0e1116" />
+  <title>FocoFeed — Feed Aeroespacial Verificado</title>
+  <link rel="icon" href="./focofeed.ico" type="image/x-icon" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">FocoFeed</span>
+        <span id="topicBadge" class="topic-badge">Sector Aeroespacial</span>
+      </div>
+
+      <div class="search-wrap">
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Buscar por título, canal o tema…"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="topbar-actions">
+        <button id="refreshBtn" class="btn btn-primary" title="Actualizar fuentes ahora">
+          <span class="btn-icon" id="refreshIcon">↻</span>
+          <span id="refreshLabel">Actualizar</span>
+        </button>
+        <button id="pressToggleBtn" class="btn btn-ghost" title="Ver titulares de prensa espacial">
+          Prensa <span id="pressCount" class="pill-count">0</span>
+        </button>
+        <button id="configBtn" class="btn btn-ghost" title="Palabras clave, canales y API">
+          Configuración
+        </button>
+        <button id="themeToggleBtn" class="btn btn-icon-only" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          ◐
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Status & Schedule Bar -->
+    <section class="status-bar" aria-label="Estado de actualización">
+      <div class="view-tabs" role="tablist">
+        <button id="tabFeatured" class="tab-btn active" role="tab" aria-selected="true">
+          Selección del Editor <span id="countFeatured" class="pill-count">0</span>
+        </button>
+        <button id="tabAll" class="tab-btn" role="tab" aria-selected="false">
+          Todos los verificados <span id="countAll" class="pill-count">0</span>
+        </button>
+      </div>
+
+      <div class="status-meta">
+        <span id="curatorBadge" class="meta-chip" title="Motor de curación editorial">Editor: —</span>
+        <span id="lastUpdateText" class="meta-text">Cargando…</span>
+        <span class="meta-sep">·</span>
+        <span id="nextRunText" class="meta-text" title="Actualización automática diaria a las 08:00 y 20:00">Auto: 08:00 y 20:00</span>
+      </div>
+    </section>
+
+    <!-- Subtle setup hint banner (dismissible) -->
+    <div id="setupHint" class="hint-banner hidden">
+      <div id="setupHintText"></div>
+      <div class="hint-actions">
+        <button id="openApiConfigBtn" class="btn btn-sm btn-ghost">Configurar</button>
+        <button id="dismissHintBtn" class="btn btn-sm btn-ghost" aria-label="Ocultar aviso">✕</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Space Press Context Strip -->
+    <section id="pressPanel" class="press-panel hidden" aria-label="Contexto de prensa del día">
+      <div class="press-header">
+        <div>
+          <h2>Contexto de prensa del sector</h2>
+          <p class="muted-sm">Titulares RSS recientes usados para contrastar los vídeos del día.</p>
+        </div>
+        <button id="closePressBtn" class="btn btn-sm btn-ghost">Cerrar</button>
+      </div>
+      <div id="pressList" class="press-grid"></div>
+    </section>
+
+    <!-- Topic Tag Filter Bar -->
+    <nav id="tagBar" class="tag-bar" aria-label="Filtrar por temática"></nav>
+
+    <!-- Video Feed Grid -->
+    <section id="feedGrid" class="video-grid" aria-live="polite"></section>
+
+    <!-- Empty / Loading States -->
+    <div id="emptyState" class="empty-state hidden">
+      <p id="emptyTitle" class="empty-title">No hay vídeos para este filtro.</p>
+      <p id="emptySubtitle" class="muted-sm">Prueba otra etiqueta o pulsa «Actualizar» para cargar vídeos recientes.</p>
+    </div>
+  </main>
+
+  <!-- Video Player Modal -->
+  <div id="playerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="playerTitle">
+    <div class="modal modal-player">
+      <div class="modal-header">
+        <h3 id="playerTitle" class="modal-title"></h3>
+        <button id="closePlayerBtn" class="btn btn-sm btn-ghost" aria-label="Cerrar reproductor">✕</button>
+      </div>
+      <div class="player-frame-wrap">
+        <iframe
+          id="playerIframe"
+          src=""
+          title="Reproductor de vídeo"
+          frameborder="0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <div class="player-meta">
+        <div class="player-meta-top">
+          <div>
+            <strong id="playerChannel"></strong>
+            <span id="playerDate" class="muted-sm"></span>
+          </div>
+          <div class="player-actions">
+            <a id="playerExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-ghost">
+              Abrir en YouTube ↗
+            </a>
+            <button id="playerBlockBtn" class="btn btn-sm btn-danger-ghost">
+              Bloquear canal
+            </button>
+          </div>
+        </div>
+        <p id="playerSummary" class="player-summary"></p>
+        <div id="playerPressRef" class="press-ref hidden"></div>
+        <div id="playerTags" class="card-tags"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Configuration Modal -->
+  <div id="configModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="configModalTitle">
+    <div class="modal modal-config">
+      <div class="modal-header">
+        <h3 id="configModalTitle" class="modal-title">Configuración de FocoFeed</h3>
+        <button id="closeConfigBtn" class="btn btn-sm btn-ghost" aria-label="Cerrar configuración">✕</button>
+      </div>
+
+      <div class="config-tabs" role="tablist">
+        <button class="cfg-tab active" data-tab="keywords">Palabras clave</button>
+        <button class="cfg-tab" data-tab="channels">Canales RSS</button>
+        <button class="cfg-tab" data-tab="press">Prensa RSS</button>
+        <button class="cfg-tab" data-tab="blocked">Bloqueados</button>
+        <button class="cfg-tab" data-tab="api">API y GitHub</button>
+      </div>
+
+      <div class="config-body">
+        <!-- Keywords Tab -->
+        <div id="cfgTab-keywords" class="cfg-pane">
+          <p class="muted-sm pane-intro">
+            Define las palabras clave que FocoFeed rastreará fuera de tus canales fijos mediante la
+            <strong>YouTube Data API v3</strong> (cupo gratuito: 100 búsquedas/día).
+          </p>
+          <form id="addKeywordForm" class="inline-form">
+            <input id="keywordInput" type="text" placeholder="Ej. Lunar Gateway, ECLSS, Ariane 6…" required />
+            <button type="submit" class="btn btn-primary">Añadir</button>
+          </form>
+          <div id="keywordsList" class="item-list"></div>
+        </div>
+
+        <!-- YouTube RSS Channels Tab -->
+        <div id="cfgTab-channels" class="cfg-pane hidden">
+          <p class="muted-sm pane-intro">
+            Canales de YouTube leídos vía feed Atom/XML público (sin clave API ni cuota). Puedes añadir por
+            <code>@handle</code>, URL del canal o <code>channel_id</code>.
+          </p>
+          <form id="addChannelForm" class="inline-form">
+            <input id="channelInput" type="text" placeholder="Ej. @EuropeanSpaceAgency o UC..." required />
+            <button type="submit" class="btn btn-primary" id="addChannelSubmit">Añadir canal</button>
+          </form>
+          <div id="channelsList" class="item-list"></div>
+        </div>
+
+        <!-- Press Feeds Tab -->
+        <div id="cfgTab-press" class="cfg-pane hidden">
+          <p class="muted-sm pane-intro">
+            Medios de prensa RSS usados para saber qué ha ocurrido hoy y contrastar los vídeos.
+          </p>
+          <form id="addPressForm" class="inline-form two-col">
+            <input id="pressNameInput" type="text" placeholder="Nombre (ej. SpaceNews)" required />
+            <input id="pressUrlInput" type="url" placeholder="https://.../feed/" required />
+            <button type="submit" class="btn btn-primary">Añadir</button>
+          </form>
+          <div id="pressFeedsList" class="item-list"></div>
+        </div>
+
+        <!-- Blocked Channels Tab -->
+        <div id="cfgTab-blocked" class="cfg-pane hidden">
+          <p class="muted-sm pane-intro">
+            Los canales de esta lista negra se descartan automáticamente.
+          </p>
+          <div id="blockedList" class="item-list"></div>
+        </div>
+
+        <!-- API & GitHub Settings Tab -->
+        <div id="cfgTab-api" class="cfg-pane hidden">
+          <p class="muted-sm pane-intro" id="cfgApiIntro">
+            Programación automática activa: <strong id="cfgScheduleInfo">08:00 y 20:00</strong>.
+          </p>
+
+          <!-- Static / GitHub Pages mode panel -->
+          <div id="githubModeBox" class="gh-box hidden">
+            <div class="gh-status-grid">
+              <div class="gh-stat">
+                <span class="muted-sm">Gemini (GitHub Secret)</span>
+                <strong id="ghGeminiStatus">—</strong>
+              </div>
+              <div class="gh-stat">
+                <span class="muted-sm">YouTube API (GitHub Secret)</span>
+                <strong id="ghYtStatus">—</strong>
+              </div>
+            </div>
+            <p class="muted-sm" style="margin-bottom:10px;">
+              Tus claves <code>GEMINI_API_KEY</code> y <code>YOUTUBE_API_KEY</code> se configuran de forma privada en
+              <a id="ghSecretsLink" href="https://github.com/Lonchadepavo/FocoFeed/settings/secrets/actions" target="_blank" rel="noopener noreferrer">GitHub → Settings → Secrets → Actions ↗</a>.
+              También puedes lanzar una actualización manual en
+              <a id="ghActionsLink" href="https://github.com/Lonchadepavo/FocoFeed/actions/workflows/update-feed.yml" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>.
+            </p>
+            <form id="ghTokenForm" class="settings-form">
+              <label>
+                <span>Repositorio GitHub</span>
+                <input id="ghRepoInput" type="text" placeholder="Lonchadepavo/FocoFeed" />
+              </label>
+              <label>
+                <span>Token personal de GitHub (opcional, solo se guarda en este navegador) <span id="ghTokenStatus" class="status-dot-label"></span></span>
+                <input id="ghTokenInput" type="password" placeholder="github_pat_... (permisos: Contents R/W + Actions R/W)" autocomplete="off" />
+              </label>
+              <div class="form-footer" style="gap:8px;">
+                <button type="button" id="ghClearTokenBtn" class="btn btn-danger-ghost">Borrar token</button>
+                <button type="submit" class="btn btn-primary">Guardar conexión GitHub</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Local FastAPI mode panel -->
+          <form id="settingsForm" class="settings-form">
+            <label>
+              <span>Temática del feed</span>
+              <input id="setTopicName" type="text" placeholder="Sector Aeroespacial" />
+            </label>
+            <label>
+              <span>Máximo de recomendaciones en portada (Editor Jefe)</span>
+              <input id="setMaxFeatured" type="number" min="3" max="20" value="8" />
+            </label>
+            <label>
+              <span>Modelo Gemini (Structured Outputs)</span>
+              <input id="setGeminiModel" type="text" placeholder="gemini-2.5-flash" />
+            </label>
+            <div id="localKeysGroup" class="settings-form">
+              <label>
+                <span>GEMINI_API_KEY <span id="geminiKeyStatus" class="status-dot-label"></span></span>
+                <input id="setGeminiKey" type="password" placeholder="Pega nueva clave (dejar vacío para mantener la actual)" autocomplete="off" />
+              </label>
+              <label>
+                <span>YOUTUBE_API_KEY <span id="ytKeyStatus" class="status-dot-label"></span></span>
+                <input id="setYtKey" type="password" placeholder="Pega nueva clave (dejar vacío para mantener la actual)" autocomplete="off" />
+              </label>
+            </div>
+            <div class="form-footer">
+              <button type="submit" class="btn btn-primary">Guardar ajustes</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
