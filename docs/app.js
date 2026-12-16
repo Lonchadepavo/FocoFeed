@@ -298,9 +298,68 @@ function renderHistoryDrawer() {
   });
 }
 
+function needsMetadataResolution(entry) {
+  if (!entry || !entry.video_id) return false;
+  return !entry.title || entry.title === `Vídeo ${entry.video_id}` || entry.channel_name === "YouTube";
+}
+
+async function fetchYouTubeOEmbed(videoId) {
+  const watchUrl = encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`);
+  const endpoints = [
+    `https://www.youtube.com/oembed?url=${watchUrl}&format=json`,
+    `https://noembed.com/embed?url=${watchUrl}`,
+  ];
+  for (const url of endpoints) {
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      if (data && data.title) {
+        return {
+          title: data.title,
+          channel_name: data.author_name || "YouTube",
+          thumbnail_url: data.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return null;
+}
+
+async function resolveMissingHistoryMetadata() {
+  const map = getHistoryMap();
+  const missing = Object.values(map).filter(needsMetadataResolution);
+  if (!missing.length) return;
+
+  let changed = false;
+  await Promise.all(
+    missing.slice(0, 25).map(async (entry) => {
+      const meta = await fetchYouTubeOEmbed(entry.video_id);
+      if (!meta) return;
+      map[entry.video_id] = {
+        ...map[entry.video_id],
+        title: meta.title,
+        channel_name: meta.channel_name,
+        thumbnail_url: meta.thumbnail_url,
+      };
+      changed = true;
+    })
+  );
+
+  if (changed) {
+    saveHistoryMap(map);
+    if (!$("historyBackdrop").classList.contains("hidden")) {
+      renderHistoryDrawer();
+    }
+  }
+}
+
 function openHistoryDrawer() {
   renderHistoryDrawer();
   $("historyBackdrop").classList.remove("hidden");
+  resolveMissingHistoryMetadata();
 }
 
 function closeHistoryDrawer() {
@@ -1440,4 +1499,5 @@ function initEvents() {
   initEvents();
   await detectMode();
   await loadFeed();
+  resolveMissingHistoryMetadata();
 })();
