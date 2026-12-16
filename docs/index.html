@@ -41,6 +41,9 @@
         <button id="configBtn" class="btn btn-ghost" title="Palabras clave, canales y API">
           Configuración
         </button>
+        <button id="langToggleBtn" class="btn btn-lang" title="Cambiar idioma (ES / EN)" aria-label="Cambiar idioma">
+          ES
+        </button>
         <button id="themeToggleBtn" class="btn btn-icon-only" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
           ◐
         </button>
@@ -77,8 +80,8 @@
     <section id="pressPanel" class="press-panel hidden" aria-label="Contexto de prensa del día">
       <div class="press-header">
         <div>
-          <h2>Contexto de prensa del sector</h2>
-          <p class="muted-sm">Titulares RSS recientes usados para contrastar los vídeos del día.</p>
+          <h2 id="pressPanelTitle">Contexto de prensa del sector</h2>
+          <p id="pressPanelSubtitle" class="muted-sm">Titulares RSS recientes usados para contrastar los vídeos del día.</p>
         </div>
         <button id="closePressBtn" class="btn btn-sm btn-ghost">Cerrar</button>
       </div>
@@ -160,20 +163,20 @@
       <div class="config-body">
         <!-- Keywords Tab -->
         <div id="cfgTab-keywords" class="cfg-pane">
-          <p class="muted-sm pane-intro">
+          <p id="cfgKeywordsIntro" class="muted-sm pane-intro">
             Define las palabras clave que FocoFeed rastreará fuera de tus canales fijos mediante la
             <strong>YouTube Data API v3</strong> (cupo gratuito: 100 búsquedas/día).
           </p>
           <form id="addKeywordForm" class="inline-form">
             <input id="keywordInput" type="text" placeholder="Ej. Lunar Gateway, ECLSS, Ariane 6…" required />
-            <button type="submit" class="btn btn-primary">Añadir</button>
+            <button id="addKeywordSubmit" type="submit" class="btn btn-primary">Añadir</button>
           </form>
           <div id="keywordsList" class="item-list"></div>
         </div>
 
         <!-- YouTube RSS Channels Tab -->
         <div id="cfgTab-channels" class="cfg-pane hidden">
-          <p class="muted-sm pane-intro">
+          <p id="cfgChannelsIntro" class="muted-sm pane-intro">
             Canales de YouTube leídos vía feed Atom/XML público (sin clave API ni cuota). Puedes añadir por
             <code>@handle</code>, URL del canal o <code>channel_id</code>.
           </p>
@@ -186,20 +189,20 @@
 
         <!-- Press Feeds Tab -->
         <div id="cfgTab-press" class="cfg-pane hidden">
-          <p class="muted-sm pane-intro">
+          <p id="cfgPressIntro" class="muted-sm pane-intro">
             Medios de prensa RSS usados para saber qué ha ocurrido hoy y contrastar los vídeos.
           </p>
           <form id="addPressForm" class="inline-form two-col">
             <input id="pressNameInput" type="text" placeholder="Nombre (ej. SpaceNews)" required />
             <input id="pressUrlInput" type="url" placeholder="https://.../feed/" required />
-            <button type="submit" class="btn btn-primary">Añadir</button>
+            <button id="addPressSubmit" type="submit" class="btn btn-primary">Añadir</button>
           </form>
           <div id="pressFeedsList" class="item-list"></div>
         </div>
 
         <!-- Blocked Channels Tab -->
         <div id="cfgTab-blocked" class="cfg-pane hidden">
-          <p class="muted-sm pane-intro">
+          <p id="cfgBlockedIntro" class="muted-sm pane-intro">
             Los canales de esta lista negra se descartan automáticamente.
           </p>
           <div id="blockedList" class="item-list"></div>
@@ -208,18 +211,18 @@
         <!-- API & GitHub Settings Tab -->
         <div id="cfgTab-api" class="cfg-pane hidden">
           <p class="muted-sm pane-intro" id="cfgApiIntro">
-            Programación automática activa: <strong id="cfgScheduleInfo">08:00 y 20:00</strong>.
+            <span id="cfgSchedulePrefix">Programación automática activa:</span> <strong id="cfgScheduleInfo">08:00 y 20:00</strong>.
           </p>
 
           <!-- Static / GitHub Pages mode panel -->
           <div id="githubModeBox" class="gh-box hidden">
             <div class="gh-status-grid" style="grid-template-columns:1fr;">
               <div class="gh-stat">
-                <span class="muted-sm">YouTube Data API v3 (GitHub Secret opcional para palabras clave)</span>
+                <span id="ghYtLabel" class="muted-sm">YouTube Data API v3 (GitHub Secret opcional para palabras clave)</span>
                 <strong id="ghYtStatus">—</strong>
               </div>
             </div>
-            <p class="muted-sm" style="margin-bottom:10px;">
+            <p id="ghSecretsHelp" class="muted-sm" style="margin-bottom:10px;">
               Tu clave privada <code>YOUTUBE_API_KEY</code> se configura en
               <a id="ghSecretsLink" href="https://github.com/Lonchadepavo/FocoFeed/settings/secrets/actions" target="_blank" rel="noopener noreferrer">GitHub → Settings → Secrets → Actions ↗</a>.
               También puedes lanzar una actualización manual en
@@ -227,16 +230,16 @@
             </p>
             <form id="ghTokenForm" class="settings-form">
               <label>
-                <span>Repositorio GitHub</span>
+                <span id="ghRepoLabel">Repositorio GitHub</span>
                 <input id="ghRepoInput" type="text" placeholder="Lonchadepavo/FocoFeed" />
               </label>
               <label>
-                <span>Token personal de GitHub (opcional, solo se guarda en este navegador) <span id="ghTokenStatus" class="status-dot-label"></span></span>
+                <span><span id="ghTokenLabelText">Token personal de GitHub (opcional, solo se guarda en este navegador)</span> <span id="ghTokenStatus" class="status-dot-label"></span></span>
                 <input id="ghTokenInput" type="password" placeholder="github_pat_... (permisos: Contents R/W + Actions R/W)" autocomplete="off" />
               </label>
               <div class="form-footer" style="gap:8px;">
                 <button type="button" id="ghClearTokenBtn" class="btn btn-danger-ghost">Borrar token</button>
-                <button type="submit" class="btn btn-primary">Guardar conexión GitHub</button>
+                <button id="ghSaveTokenBtn" type="submit" class="btn btn-primary">Guardar conexión GitHub</button>
               </div>
             </form>
           </div>
@@ -244,21 +247,21 @@
           <!-- Editorial & Local settings panel -->
           <form id="settingsForm" class="settings-form">
             <label>
-              <span>Temática del feed</span>
+              <span id="setTopicLabel">Temática del feed</span>
               <input id="setTopicName" type="text" placeholder="Sector Aeroespacial" />
             </label>
             <label>
-              <span>Máximo de vídeos en Destacados</span>
+              <span id="setMaxFeaturedLabel">Máximo de vídeos en Destacados</span>
               <input id="setMaxFeatured" type="number" min="3" max="20" value="8" />
             </label>
             <div id="localKeysGroup" class="settings-form">
               <label>
-                <span>YOUTUBE_API_KEY (opcional) <span id="ytKeyStatus" class="status-dot-label"></span></span>
+                <span><span id="localYtKeyLabel">YOUTUBE_API_KEY (opcional)</span> <span id="ytKeyStatus" class="status-dot-label"></span></span>
                 <input id="setYtKey" type="password" placeholder="Pega nueva clave (dejar vacío para mantener la actual)" autocomplete="off" />
               </label>
             </div>
             <div class="form-footer">
-              <button type="submit" class="btn btn-primary">Guardar ajustes</button>
+              <button id="saveSettingsBtn" type="submit" class="btn btn-primary">Guardar ajustes</button>
             </div>
           </form>
         </div>
@@ -272,7 +275,7 @@
       <div class="modal-header">
         <div>
           <h3 id="historyTitle" class="modal-title">Historial de vistos</h3>
-          <p class="muted-sm">Guardado en privado en este navegador · persiste tras actualizar el feed.</p>
+          <p id="historySubtitle" class="muted-sm">Guardado en privado en este navegador · persiste tras actualizar el feed.</p>
         </div>
         <button id="closeHistoryBtn" class="btn btn-sm btn-ghost" aria-label="Cerrar historial">✕</button>
       </div>
@@ -294,6 +297,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="./i18n.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

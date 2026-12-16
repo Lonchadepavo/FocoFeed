@@ -1,7 +1,9 @@
 const DEFAULT_GH_REPO = "Lonchadepavo/FocoFeed";
 const WORKFLOW_FILE = "update-feed.yml";
+const I18N = window.FocoI18n;
 
 const state = {
+  lang: I18N.getInitialLang(),
   mode: "static", // "local" (FastAPI) | "static" (GitHub Pages)
   view: "featured",
   tag: "Todas",
@@ -19,6 +21,124 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+const t = (key, vars) => I18N.t(state.lang, key, vars);
+const localeCode = () => (state.lang === "en" ? "en-GB" : "es-ES");
+
+function applyStaticTranslations() {
+  document.documentElement.lang = state.lang;
+  document.title = t("pageTitle");
+
+  $("langToggleBtn").textContent = state.lang.toUpperCase();
+  $("langToggleBtn").title = t("langToggleTitle");
+  $("themeToggleBtn").title = t("themeToggleTitle");
+
+  $("searchInput").placeholder = t("searchPlaceholder");
+  $("refreshBtn").title = t("refreshTitle");
+  $("refreshLabel").textContent = $("refreshBtn").disabled ? t("refreshing") : t("refresh");
+
+  $("pressToggleBtn").title = t("pressTitle");
+  $("pressToggleBtn").childNodes[0].textContent = `${t("pressBtn")} `;
+  $("historyToggleBtn").title = t("historyTitleAttr");
+  $("historyToggleBtn").childNodes[0].textContent = `${t("historyBtn")} `;
+  $("configBtn").textContent = t("configBtn");
+  $("configBtn").title = t("configTitleAttr");
+
+  $("tabFeatured").childNodes[0].textContent = `${t("tabFeatured")} `;
+  $("tabAll").childNodes[0].textContent = `${t("tabAll")} `;
+  $("hideWatchedBtn").childNodes[0].textContent = `${t("hideWatched")} `;
+  $("hideWatchedBtn").title = t("hideWatchedTitle");
+
+  $("pressPanelTitle").textContent = t("pressPanelTitle");
+  $("pressPanelSubtitle").textContent = t("pressPanelSubtitle");
+  $("closePressBtn").textContent = t("close");
+
+  $("playerExternalLink").textContent = t("openYouTube");
+  $("playerBlockBtn").textContent = t("blockChannel");
+
+  $("historyTitle").textContent = t("historyDrawerTitle");
+  $("historySubtitle").textContent = t("historyDrawerSubtitle");
+  $("historySearchInput").placeholder = t("historySearchPlaceholder");
+  $("exportHistoryBtn").textContent = t("exportBtn");
+  $("importHistoryBtn").textContent = t("importBtn");
+  $("clearHistoryBtn").textContent = t("clearAllBtn");
+
+  $("configModalTitle").textContent = t("cfgModalTitle");
+  const tabLabels = {
+    keywords: t("cfgTabKeywords"),
+    channels: t("cfgTabChannels"),
+    press: t("cfgTabPress"),
+    blocked: t("cfgTabBlocked"),
+    api: t("cfgTabApi"),
+  };
+  document.querySelectorAll(".cfg-tab").forEach((b) => {
+    if (tabLabels[b.dataset.tab]) b.textContent = tabLabels[b.dataset.tab];
+  });
+
+  $("cfgKeywordsIntro").innerHTML = t("cfgKeywordsIntro");
+  $("keywordInput").placeholder = t("cfgKeywordPlaceholder");
+  $("addKeywordSubmit").textContent = t("addBtn");
+
+  $("cfgChannelsIntro").innerHTML = t("cfgChannelsIntro");
+  $("channelInput").placeholder = t("cfgChannelPlaceholder");
+  if (!$("addChannelSubmit").disabled) $("addChannelSubmit").textContent = t("addChannelBtn");
+
+  $("cfgPressIntro").innerHTML = t("cfgPressIntro");
+  $("pressNameInput").placeholder = t("cfgPressNamePlaceholder");
+  $("addPressSubmit").textContent = t("addBtn");
+
+  $("cfgBlockedIntro").textContent = t("cfgBlockedIntro");
+  $("cfgSchedulePrefix").textContent = t("cfgSchedulePrefix");
+
+  $("ghYtLabel").textContent = t("ghYtLabel");
+  const repo = getGhRepo();
+  $("ghSecretsHelp").innerHTML = t("ghSecretsHelp", {
+    secretsUrl: `https://github.com/${repo}/settings/secrets/actions`,
+    actionsUrl: `https://github.com/${repo}/actions/workflows/${WORKFLOW_FILE}`,
+  });
+  $("ghRepoLabel").textContent = t("ghRepoLabel");
+  $("ghTokenLabelText").textContent = t("ghTokenLabel");
+  $("ghTokenInput").placeholder = t("ghTokenPlaceholder");
+  $("ghClearTokenBtn").textContent = t("ghClearTokenBtn");
+  $("ghSaveTokenBtn").textContent = t("ghSaveTokenBtn");
+
+  $("setTopicLabel").textContent = t("setTopicLabel");
+  $("setMaxFeaturedLabel").textContent = t("setMaxFeaturedLabel");
+  $("localYtKeyLabel").textContent = t("localYtKeyLabel");
+  $("setYtKey").placeholder = t("localKeyPlaceholder");
+  $("saveSettingsBtn").textContent = t("saveSettingsBtn");
+}
+
+function setLanguage(lang) {
+  state.lang = lang === "en" ? "en" : "es";
+  localStorage.setItem("focofeed-lang", state.lang);
+  applyStaticTranslations();
+  if (state.feedData) {
+    if (state.mode === "static") renderStaticFeedView();
+    else {
+      updateHeaderStatus(state.feedData);
+      renderTags(state.feedData.tags);
+      renderPress(state.feedData.press_articles);
+      renderVideos(state.feedData.videos);
+    }
+  }
+  if (!$("historyBackdrop").classList.contains("hidden")) renderHistoryDrawer();
+  if (!$("configModal").classList.contains("hidden") && state.configData) {
+    if (state.mode === "local") renderConfigLocal(state.configData);
+    else renderConfigStatic(state.configData);
+  }
+  if (state.currentVideo && !$("playerModal").classList.contains("hidden")) {
+    const v = state.currentVideo;
+    updatePlayerWatchedButton();
+    $("playerDate").textContent = ` · ${formatRelativeTime(v.published_at)} · ${t("rigorLabel", { score: v.rigor_score })}`;
+    $("playerRigorReason").innerHTML = `<strong>${t("rigorLabel", { score: v.rigor_score })}:</strong> ${escapeHtml(getRigorReason(v))}`;
+    if (v.related_press_title) {
+      $("playerPressRef").innerHTML = `${t("relatedPress")} <a href="${escapeHtml(v.related_press_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(v.related_press_title)} ↗</a>`;
+    }
+    $("playerTags").innerHTML = (v.tags || [])
+      .map((tag) => `<span class="mini-tag">${escapeHtml(I18N.translateTag(state.lang, tag))}</span>`)
+      .join("");
+  }
+}
 
 function showToast(msg, duration = 3800, isHtml = false) {
   const el = $("toast");
@@ -42,21 +162,21 @@ function formatRelativeTime(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (diffSec < 60) return "ahora mismo";
+  if (diffSec < 60) return t("justNow");
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `hace ${mins} min`;
+  if (mins < 60) return t("minsAgo", { n: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `hace ${hrs} h`;
+  if (hrs < 24) return t("hoursAgo", { n: hrs });
   const days = Math.floor(hrs / 24);
-  if (days < 30) return `hace ${days} d`;
-  return date.toLocaleDateString("es-ES", { day: "2-digit", month: "short" });
+  if (days < 30) return t("daysAgo", { n: days });
+  return date.toLocaleDateString(localeCode(), { day: "2-digit", month: "short" });
 }
 
 function formatClock(iso) {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" });
 }
 
 function formatDuration(seconds) {
@@ -219,16 +339,16 @@ function formatWatchedDate(ms) {
     d.getFullYear() === now.getFullYear() &&
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate();
-  const timeStr = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-  if (sameDay) return `Hoy · ${timeStr}`;
+  const timeStr = d.toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return t("todayAt", { time: timeStr });
   const yest = new Date(now);
   yest.setDate(now.getDate() - 1);
   const isYest =
     d.getFullYear() === yest.getFullYear() &&
     d.getMonth() === yest.getMonth() &&
     d.getDate() === yest.getDate();
-  if (isYest) return `Ayer · ${timeStr}`;
-  return `${d.toLocaleDateString("es-ES", { day: "2-digit", month: "short" })} · ${timeStr}`;
+  if (isYest) return t("yesterdayAt", { time: timeStr });
+  return `${d.toLocaleDateString(localeCode(), { day: "2-digit", month: "short" })} · ${timeStr}`;
 }
 
 function renderHistoryDrawer() {
@@ -245,9 +365,7 @@ function renderHistoryDrawer() {
 
   if (!filtered.length) {
     listEl.innerHTML = `<p class="muted-sm" style="padding:18px 6px;text-align:center;">${
-      items.length
-        ? "Ningún vídeo del historial coincide con la búsqueda."
-        : "Todavía no has visto ningún vídeo. Al abrir cualquiera quedará guardado aquí."
+      items.length ? t("historyEmptySearch") : t("historyEmpty")
     }</p>`;
     return;
   }
@@ -264,7 +382,7 @@ function renderHistoryDrawer() {
           <div class="history-sub">${escapeHtml(it.channel_name)} · ${formatWatchedDate(it.watched_at)}</div>
           <div class="history-actions">
             <a class="history-link" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-            <button class="history-remove" data-history-remove="${escapeHtml(it.video_id)}">Quitar</button>
+            <button class="history-remove" data-history-remove="${escapeHtml(it.video_id)}">${t("remove")}</button>
           </div>
         </div>
       </div>`
@@ -283,7 +401,7 @@ function renderHistoryDrawer() {
         live || {
           ...it,
           rigor_score: it.rigor_score || 8,
-          rigor_reason: it.rigor_reason || "Recuperado desde tu historial de vídeos vistos",
+          rigor_reason: it.rigor_reason || t("historyRecoveredReason"),
         }
       );
     });
@@ -422,9 +540,7 @@ async function saveStaticConfig(updatedCfg, commitMsg) {
   const repo = getGhRepo();
   const token = getGhToken();
   if (!token) {
-    throw new Error(
-      "Para guardar cambios permanentes en el repositorio necesitas pegar tu token personal de GitHub en «Configuración → API y GitHub»."
-    );
+    throw new Error(t("toastNeedToken"));
   }
   if (!state.ghConfigSha) {
     const current = await ghApi(`/repos/${repo}/contents/config.json`);
@@ -467,16 +583,16 @@ function setRefreshingUI(isRunning) {
   const label = $("refreshLabel");
   btn.disabled = isRunning;
   icon.classList.toggle("spinning", isRunning);
-  label.textContent = isRunning ? "Actualizando…" : "Actualizar";
+  label.textContent = isRunning ? t("refreshing") : t("refresh");
 }
 
 function renderTags(tags) {
   const allTags = ["Todas", ...(tags || [])];
   $("tagBar").innerHTML = allTags
     .map(
-      (t) => `
-      <button class="tag-pill ${state.tag === t ? "active" : ""}" data-tag="${escapeHtml(t)}">
-        ${escapeHtml(t)}
+      (tag) => `
+      <button class="tag-pill ${state.tag === tag ? "active" : ""}" data-tag="${escapeHtml(tag)}">
+        ${escapeHtml(I18N.translateTag(state.lang, tag))}
       </button>`
     )
     .join("");
@@ -493,7 +609,7 @@ function renderTags(tags) {
 function renderPress(articles) {
   $("pressCount").textContent = String((articles || []).length);
   if (!articles || !articles.length) {
-    $("pressList").innerHTML = `<p class="muted-sm">Aún no hay artículos de prensa cargados.</p>`;
+    $("pressList").innerHTML = `<p class="muted-sm">${t("noPress")}</p>`;
     return;
   }
   $("pressList").innerHTML = articles
@@ -512,7 +628,7 @@ function renderPress(articles) {
 
 function getRigorReason(video) {
   if (video.rigor_reason && video.rigor_reason.trim()) {
-    return video.rigor_reason.trim();
+    return I18N.translateRigorReason(state.lang, video.rigor_reason.trim());
   }
   // Fallback for cached feed entries generated before rigor_reason existed
   const parts = ["Base 6 (enlace verificado, no Short)"];
@@ -520,7 +636,7 @@ function getRigorReason(video) {
   else if (video.matched_keyword) parts.push(`descubierto por keyword «${video.matched_keyword}»`);
   if (video.related_press_title) parts.push("+1 coincide con noticia de prensa del día");
   if ((video.rigor_score || 0) >= 8) parts.push("+2 canal de referencia");
-  return parts.join(" · ");
+  return I18N.translateRigorReason(state.lang, parts.join(" · "));
 }
 
 function renderVideos(videos) {
@@ -544,14 +660,14 @@ function renderVideos(videos) {
     grid.innerHTML = "";
     empty.classList.remove("hidden");
     if (state.feedData?.is_refreshing) {
-      $("emptyTitle").textContent = "Ingestando y verificando vídeos recientes…";
-      $("emptySubtitle").textContent = "Comprobando feeds RSS, enlaces válidos y curación editorial.";
+      $("emptyTitle").textContent = t("emptyRefreshingTitle");
+      $("emptySubtitle").textContent = t("emptyRefreshingSub");
     } else if (state.hideWatched && (videos || []).length > 0) {
-      $("emptyTitle").textContent = "Ya has visto todos los vídeos de esta vista.";
-      $("emptySubtitle").textContent = "Desactiva «Ocultar vistos» o cambia a «Todos los verificados».";
+      $("emptyTitle").textContent = t("emptyAllWatchedTitle");
+      $("emptySubtitle").textContent = t("emptyAllWatchedSub");
     } else {
-      $("emptyTitle").textContent = "No hay vídeos para este filtro.";
-      $("emptySubtitle").textContent = "Cambia de etiqueta, cambia a «Todos los verificados» o pulsa «Actualizar».";
+      $("emptyTitle").textContent = t("emptyFilterTitle");
+      $("emptySubtitle").textContent = t("emptyFilterSub");
     }
     return;
   }
@@ -569,19 +685,19 @@ function renderVideos(videos) {
         : "RSS";
 
       const pressHtml = v.related_press_title
-        ? `<div class="press-ref">Prensa: <a href="${escapeHtml(v.related_press_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(v.related_press_title)}</a></div>`
+        ? `<div class="press-ref">${t("pressPrefix")} <a href="${escapeHtml(v.related_press_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(v.related_press_title)}</a></div>`
         : "";
 
       const rigorReason = getRigorReason(v);
       const tagsHtml = (v.tags || [])
-        .map((t) => `<span class="mini-tag">${escapeHtml(t)}</span>`)
+        .map((tag) => `<span class="mini-tag">${escapeHtml(I18N.translateTag(state.lang, tag))}</span>`)
         .join("");
 
       return `
         <article class="video-card ${watched ? "is-watched" : ""}" data-video-id="${escapeHtml(v.video_id)}">
           <div class="thumb-wrap" data-open-video="${escapeHtml(v.video_id)}">
             <img src="${escapeHtml(v.thumbnail_url)}" alt="${escapeHtml(v.title)}" loading="lazy" />
-            ${watched ? `<span class="watched-banner">✓ Visto</span><span class="watched-bar"></span>` : ""}
+            ${watched ? `<span class="watched-banner">${t("watchedBanner")}</span><span class="watched-bar"></span>` : ""}
             <div class="thumb-play"><span class="thumb-play-circle">▶</span></div>
             <span class="source-badge">${escapeHtml(sourceLabel)}</span>
             ${dur ? `<span class="duration-badge">${dur}</span>` : ""}
@@ -595,7 +711,7 @@ function renderVideos(videos) {
                   type="button"
                   class="rigor-badge ${rigorClass}"
                   data-toggle-rigor="${escapeHtml(v.video_id)}"
-                  title="Rigor ${v.rigor_score}/10: ${escapeHtml(rigorReason)} (clic para ver detalle)"
+                  title="${t("rigorLabel", { score: v.rigor_score })}: ${escapeHtml(rigorReason)} ${t("rigorTooltipSuffix")}"
                   aria-expanded="false"
                 >
                   ${v.rigor_score}/10 <span class="rigor-badge-info">ⓘ</span>
@@ -604,7 +720,7 @@ function renderVideos(videos) {
               </div>
             </div>
             <div class="rigor-reason-box hidden" data-rigor-detail="${escapeHtml(v.video_id)}">
-              <strong>Por qué ${v.rigor_score}/10:</strong> ${escapeHtml(rigorReason)}
+              <strong>${t("rigorWhy", { score: v.rigor_score })}</strong> ${escapeHtml(rigorReason)}
             </div>
             <p class="card-summary">${escapeHtml(v.ai_summary || "")}</p>
             ${pressHtml}
@@ -614,17 +730,17 @@ function renderVideos(videos) {
                 <button
                   class="watched-toggle-btn"
                   data-toggle-watched="${escapeHtml(v.video_id)}"
-                  title="${watched ? "Marcar como no visto" : "Marcar como visto"}"
+                  title="${watched ? t("markUnwatchedTitle") : t("markWatchedTitle")}"
                 >
-                  ${watched ? "No visto" : "✓ Visto"}
+                  ${watched ? t("markUnwatchedShort") : t("markWatched")}
                 </button>
                 <button
                   class="block-btn"
                   data-block-channel="${escapeHtml(v.channel_id)}"
                   data-block-name="${escapeHtml(v.channel_name)}"
-                  title="Ocultar y bloquear este canal en futuras actualizaciones"
+                  title="${t("blockTitle")}"
                 >
-                  Bloquear
+                  ${t("blockShort")}
                 </button>
               </div>
             </div>
@@ -680,7 +796,7 @@ function rerenderCurrentView() {
 }
 
 function updateHeaderStatus(data, featuredCount, allCount) {
-  $("topicBadge").textContent = data.topic_name || "Sector Aeroespacial";
+  $("topicBadge").textContent = I18N.translateTopic(state.lang, data.topic_name);
   $("countFeatured").textContent = String(featuredCount ?? data.counts?.featured ?? 0);
   $("countAll").textContent = String(allCount ?? data.counts?.all ?? 0);
 
@@ -690,21 +806,24 @@ function updateHeaderStatus(data, featuredCount, allCount) {
   const run = data.latest_run;
   const integ = data.integrations || {};
   if (run && run.finished_at) {
-    $("lastUpdateText").textContent = `Actualizado ${formatRelativeTime(run.finished_at)} (${formatClock(run.finished_at)})`;
+    $("lastUpdateText").textContent = t("updatedAt", {
+      rel: formatRelativeTime(run.finished_at),
+      clock: formatClock(run.finished_at),
+    });
     $("curatorBadge").textContent = integ.youtube_api_configured
-      ? "RSS + YouTube API"
-      : "RSS verificados";
+      ? t("rssAndYt")
+      : t("rssVerified");
   } else if (data.is_refreshing) {
-    $("lastUpdateText").textContent = "Primera actualización en curso…";
+    $("lastUpdateText").textContent = t("firstUpdateRunning");
   }
 
   const schedHours = (data.schedule?.hours || [8, 20])
     .map((h) => `${String(h).padStart(2, "0")}:00`)
-    .join(" y ");
+    .join(t("andWord"));
   const nextClock = formatClock(data.schedule?.next_run);
   $("nextRunText").textContent = nextClock
-    ? `Próxima auto: ${nextClock} (${schedHours})`
-    : `Auto: ${schedHours}`;
+    ? t("nextAuto", { clock: nextClock, hours: schedHours })
+    : t("autoHours", { hours: schedHours });
 
   if (state.mode === "local") setRefreshingUI(Boolean(data.is_refreshing));
 
@@ -774,8 +893,8 @@ function maybeAutoCatchupRefresh(data) {
     const lastAttempt = Number(localStorage.getItem("focofeed-last-auto-dispatch") || "0");
     if (Date.now() - lastAttempt < 20 * 60 * 1000) return;
     localStorage.setItem("focofeed-last-auto-dispatch", String(Date.now()));
-    const slotClock = lastSlot.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-    triggerManualRefresh(`La edición automática de las ${slotClock.slice(0, 2)}:00 iba con retraso en GitHub; actualizando ahora…`);
+    const slotClock = lastSlot.toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" });
+    triggerManualRefresh(t("toastAutoCatchup", { hour: slotClock.slice(0, 2) }));
   }
 }
 
@@ -794,7 +913,7 @@ async function loadFeed() {
       renderPress(data.press_articles);
       renderVideos(data.videos);
     } catch (err) {
-      showToast(`Error cargando el feed: ${err.message}`);
+      showToast(t("toastFeedErr", { msg: err.message }));
     }
     return;
   }
@@ -820,7 +939,7 @@ async function loadFeed() {
     renderStaticFeedView();
     maybeAutoCatchupRefresh(state.feedData);
   } catch (err) {
-    showToast(`No se pudo cargar feed.json: ${err.message}`);
+    showToast(t("toastFeedJsonErr", { msg: err.message }));
   }
 }
 
@@ -837,10 +956,10 @@ async function pollGitHubWorkflow(repo, dispatchedAtMs) {
         state.isUpdatingWorkflow = false;
         setRefreshingUI(false);
         if (latest.conclusion === "success") {
-          showToast("Feed actualizado. Cargando la nueva edición…", 3500);
+          showToast(t("toastWorkflowDone"), 3500);
           await loadFeed();
         } else {
-          showToast(`El workflow terminó con estado: ${latest.conclusion}.`, 5000);
+          showToast(t("toastWorkflowStatus", { status: latest.conclusion }), 5000);
         }
         return;
       }
@@ -850,25 +969,29 @@ async function pollGitHubWorkflow(repo, dispatchedAtMs) {
   }
   state.isUpdatingWorkflow = false;
   setRefreshingUI(false);
-  showToast("Actualización enviada. Recarga en unos segundos para ver los cambios.");
+  showToast(t("toastRefreshSent"));
 }
 
 async function triggerManualRefresh(customMessage = "") {
   if (state.mode === "local") {
     setRefreshingUI(true);
-    showToast("Actualizando feeds RSS, verificando enlaces y curando portada…", 5000);
+    showToast(t("toastLocalRefreshing"), 5000);
     try {
       const res = await apiLocal("/api/refresh", { method: "POST" });
       if (res.status === "already_running") {
-        showToast("Ya había una actualización en curso.");
+        showToast(t("toastAlreadyRunning"));
       } else {
         showToast(
-          `Feed actualizado: ${res.featured_count} en portada · ${res.verified_count} verificados (${res.curator_mode}).`
+          t("toastLocalDone", {
+            featured: res.featured_count,
+            verified: res.verified_count,
+            mode: res.curator_mode,
+          })
         );
       }
       await loadFeed();
     } catch (err) {
-      showToast(`Error al actualizar: ${err.message}`, 5000);
+      showToast(t("toastRefreshErr", { msg: err.message }), 5000);
       setRefreshingUI(false);
     }
     return;
@@ -880,17 +1003,13 @@ async function triggerManualRefresh(customMessage = "") {
   if (!token) {
     await loadFeed();
     const actionsUrl = `https://github.com/${repo}/actions/workflows/${WORKFLOW_FILE}`;
-    showToast(
-      `Feed recargado. Para regenerarlo ahora desde GitHub, pulsa «Run workflow» en <a href="${escapeHtml(actionsUrl)}" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a> (o añade tu token en Configuración).`,
-      6500,
-      true
-    );
+    showToast(t("toastReloadNoToken", { url: escapeHtml(actionsUrl) }), 6500, true);
     return;
   }
 
   state.isUpdatingWorkflow = true;
   setRefreshingUI(true);
-  showToast(customMessage || "Disparando actualización en GitHub Actions (~30-45 s)…", 5500);
+  showToast(customMessage || t("toastDispatching"), 5500);
   try {
     const nowMs = Date.now();
     await ghApi(`/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`, {
@@ -902,7 +1021,7 @@ async function triggerManualRefresh(customMessage = "") {
   } catch (err) {
     state.isUpdatingWorkflow = false;
     setRefreshingUI(false);
-    showToast(`No se pudo disparar GitHub Actions: ${err.message}`, 5500);
+    showToast(t("toastDispatchErr", { msg: err.message }), 5500);
   }
 }
 
@@ -910,7 +1029,7 @@ async function triggerManualRefresh(customMessage = "") {
 function updatePlayerWatchedButton() {
   if (!state.currentVideo) return;
   const watched = isWatched(state.currentVideo.video_id);
-  $("playerToggleWatchedBtn").textContent = watched ? "Marcar no visto" : "Marcar visto";
+  $("playerToggleWatchedBtn").textContent = watched ? t("playerMarkUnwatched") : t("playerMarkWatched");
 }
 
 function openPlayer(video) {
@@ -922,21 +1041,21 @@ function openPlayer(video) {
 
   $("playerTitle").textContent = video.title;
   $("playerChannel").textContent = video.channel_name;
-  $("playerDate").textContent = ` · ${formatRelativeTime(video.published_at)} · Rigor ${video.rigor_score}/10`;
-  $("playerRigorReason").innerHTML = `<strong>Rigor ${video.rigor_score}/10:</strong> ${escapeHtml(getRigorReason(video))}`;
+  $("playerDate").textContent = ` · ${formatRelativeTime(video.published_at)} · ${t("rigorLabel", { score: video.rigor_score })}`;
+  $("playerRigorReason").innerHTML = `<strong>${t("rigorLabel", { score: video.rigor_score })}:</strong> ${escapeHtml(getRigorReason(video))}`;
   $("playerSummary").textContent = video.ai_summary || video.description || "";
   $("playerExternalLink").href = video.url;
   $("playerIframe").src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.video_id)}?autoplay=1&rel=0`;
 
   if (video.related_press_title) {
-    $("playerPressRef").innerHTML = `Noticia de prensa relacionada: <a href="${escapeHtml(video.related_press_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(video.related_press_title)} ↗</a>`;
+    $("playerPressRef").innerHTML = `${t("relatedPress")} <a href="${escapeHtml(video.related_press_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(video.related_press_title)} ↗</a>`;
     $("playerPressRef").classList.remove("hidden");
   } else {
     $("playerPressRef").classList.add("hidden");
   }
 
   $("playerTags").innerHTML = (video.tags || [])
-    .map((t) => `<span class="mini-tag">${escapeHtml(t)}</span>`)
+    .map((tag) => `<span class="mini-tag">${escapeHtml(I18N.translateTag(state.lang, tag))}</span>`)
     .join("");
 
   $("playerModal").classList.remove("hidden");
@@ -955,11 +1074,11 @@ async function blockChannel(channelId, channelName) {
         method: "POST",
         body: JSON.stringify({ channel_id: channelId, channel_name: channelName }),
       });
-      showToast(`Canal «${channelName}» bloqueado. Puedes desbloquearlo en Configuración.`);
+      showToast(t("toastBlockedLocal", { name: channelName }));
       if (state.currentVideo?.channel_id === channelId) closePlayer();
       await loadFeed();
     } catch (err) {
-      showToast(`No se pudo bloquear: ${err.message}`);
+      showToast(t("toastBlockErr", { msg: err.message }));
     }
     return;
   }
@@ -981,12 +1100,12 @@ async function blockChannel(channelId, channelName) {
         cfg.blocked_channels.push({ channel_id: channelId, channel_name: channelName });
         await saveStaticConfig(cfg, `chore(config): bloquear canal ${channelName}`);
       }
-      showToast(`Canal «${channelName}» bloqueado y guardado en config.json.`);
+      showToast(t("toastBlockedSynced", { name: channelName }));
     } catch (err) {
-      showToast(`Ocultado en este navegador (error al sincronizar GitHub: ${err.message})`);
+      showToast(t("toastBlockedSyncErr", { msg: err.message }));
     }
   } else {
-    showToast(`Canal «${channelName}» ocultado en este navegador. Con token de GitHub se sincroniza en todos tus PCs.`);
+    showToast(t("toastBlockedBrowserOnly", { name: channelName }));
   }
 }
 
@@ -1021,7 +1140,7 @@ async function loadConfig() {
       renderConfigStatic(cfg);
     }
   } catch (err) {
-    showToast(`Error cargando configuración: ${err.message}`);
+    showToast(t("toastConfigErr", { msg: err.message }));
   }
 }
 
@@ -1032,11 +1151,11 @@ function renderConfigLists({ keywords, channels, pressFeeds, blockedChannels }) 
           (k) => `
           <div class="item-row">
             <span>${escapeHtml(k.phrase)}</span>
-            <button class="btn btn-sm btn-danger-ghost" data-del-kw="${escapeHtml(k.id)}">Eliminar</button>
+            <button class="btn btn-sm btn-danger-ghost" data-del-kw="${escapeHtml(k.id)}">${t("deleteBtn")}</button>
           </div>`
         )
         .join("")
-    : `<p class="muted-sm">No hay palabras clave configuradas.</p>`;
+    : `<p class="muted-sm">${t("noKeywords")}</p>`;
 
   $("keywordsList").querySelectorAll("[data-del-kw]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -1048,7 +1167,7 @@ function renderConfigLists({ keywords, channels, pressFeeds, blockedChannels }) 
           cfg.keywords = (cfg.keywords || []).filter((p) => p !== btn.dataset.delKw);
           await saveStaticConfig(cfg, `chore(config): eliminar keyword "${btn.dataset.delKw}"`);
         }
-        showToast("Palabra clave eliminada.");
+        showToast(t("toastKwDeleted"));
         await loadConfig();
       } catch (err) {
         showToast(err.message, 5000);
@@ -1065,11 +1184,11 @@ function renderConfigLists({ keywords, channels, pressFeeds, blockedChannels }) 
               <strong>${escapeHtml(c.name || c.channel_id)}</strong>
               <span class="item-row-sub">${escapeHtml(c.channel_id)}${c.notes ? ` · ${escapeHtml(c.notes)}` : ""}</span>
             </div>
-            <button class="btn btn-sm btn-danger-ghost" data-del-ch="${escapeHtml(c.channel_id)}">Quitar</button>
+            <button class="btn btn-sm btn-danger-ghost" data-del-ch="${escapeHtml(c.channel_id)}">${t("remove")}</button>
           </div>`
         )
         .join("")
-    : `<p class="muted-sm">No hay canales RSS configurados.</p>`;
+    : `<p class="muted-sm">${t("noChannels")}</p>`;
 
   $("channelsList").querySelectorAll("[data-del-ch]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -1081,7 +1200,7 @@ function renderConfigLists({ keywords, channels, pressFeeds, blockedChannels }) 
           cfg.channels = (cfg.channels || []).filter((c) => c.channel_id !== btn.dataset.delCh);
           await saveStaticConfig(cfg, `chore(config): quitar canal ${btn.dataset.delCh}`);
         }
-        showToast("Canal eliminado.");
+        showToast(t("toastChDeleted"));
         await loadConfig();
       } catch (err) {
         showToast(err.message, 5000);
@@ -1098,11 +1217,11 @@ function renderConfigLists({ keywords, channels, pressFeeds, blockedChannels }) 
               <strong>${escapeHtml(p.name)}</strong>
               <span class="item-row-sub">${escapeHtml(p.url)}</span>
             </div>
-            <button class="btn btn-sm btn-danger-ghost" data-del-press="${escapeHtml(p.id)}">Quitar</button>
+            <button class="btn btn-sm btn-danger-ghost" data-del-press="${escapeHtml(p.id)}">${t("remove")}</button>
           </div>`
         )
         .join("")
-    : `<p class="muted-sm">No hay medios RSS configurados.</p>`;
+    : `<p class="muted-sm">${t("noPressFeeds")}</p>`;
 
   $("pressFeedsList").querySelectorAll("[data-del-press]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -1114,7 +1233,7 @@ function renderConfigLists({ keywords, channels, pressFeeds, blockedChannels }) 
           cfg.press_feeds = (cfg.press_feeds || []).filter((p) => p.url !== btn.dataset.delPress);
           await saveStaticConfig(cfg, `chore(config): quitar medio RSS`);
         }
-        showToast("Medio RSS eliminado.");
+        showToast(t("toastPressDeleted"));
         await loadConfig();
       } catch (err) {
         showToast(err.message, 5000);
@@ -1131,11 +1250,11 @@ function renderConfigLists({ keywords, channels, pressFeeds, blockedChannels }) 
               <strong>${escapeHtml(b.channel_name || b.channel_id)}</strong>
               <span class="item-row-sub">${escapeHtml(b.channel_id)}</span>
             </div>
-            <button class="btn btn-sm btn-ghost" data-unblock-ch="${escapeHtml(b.channel_id)}">Desbloquear</button>
+            <button class="btn btn-sm btn-ghost" data-unblock-ch="${escapeHtml(b.channel_id)}">${t("unblock")}</button>
           </div>`
         )
         .join("")
-    : `<p class="muted-sm">No tienes ningún canal bloqueado.</p>`;
+    : `<p class="muted-sm">${t("noBlocked")}</p>`;
 
   $("blockedList").querySelectorAll("[data-unblock-ch]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -1153,7 +1272,7 @@ function renderConfigLists({ keywords, channels, pressFeeds, blockedChannels }) 
           }
           renderStaticFeedView();
         }
-        showToast("Canal desbloqueado.");
+        showToast(t("toastUnblocked"));
         await loadConfig();
       } catch (err) {
         showToast(err.message, 5000);
@@ -1173,14 +1292,14 @@ function renderConfigLocal(cfg) {
     blockedChannels: cfg.blocked_channels || [],
   });
 
-  const hrs = (cfg.schedule?.hours || [8, 20]).map((h) => `${String(h).padStart(2, "0")}:00`).join(" y ");
+  const hrs = (cfg.schedule?.hours || [8, 20]).map((h) => `${String(h).padStart(2, "0")}:00`).join(t("andWord"));
   $("cfgScheduleInfo").textContent = `${hrs} (${cfg.schedule?.timezone || "local"})`;
   $("setTopicName").value = cfg.topic_name || "Sector Aeroespacial";
   $("setMaxFeatured").value = cfg.settings?.max_featured_videos || 8;
   $("setYtKey").value = "";
 
   const yStat = $("ytKeyStatus");
-  yStat.textContent = cfg.settings?.youtube_api_configured ? "● Configurada" : "○ No configurada";
+  yStat.textContent = cfg.settings?.youtube_api_configured ? t("keyConfigured") : t("keyNotConfigured");
   yStat.classList.toggle("ok", Boolean(cfg.settings?.youtube_api_configured));
 }
 
@@ -1200,22 +1319,24 @@ function renderConfigStatic(cfg) {
     blockedChannels: Array.from(mergedBlockedMap.values()),
   });
 
-  const hrs = (cfg.schedule_hours || [8, 20]).map((h) => `${String(h).padStart(2, "0")}:00`).join(" y ");
-  $("cfgScheduleInfo").textContent = `${hrs} (${cfg.timezone || "Europe/Madrid"}) vía GitHub Actions`;
+  const hrs = (cfg.schedule_hours || [8, 20]).map((h) => `${String(h).padStart(2, "0")}:00`).join(t("andWord"));
+  $("cfgScheduleInfo").textContent = `${hrs} (${cfg.timezone || "Europe/Madrid"}) ${t("viaGitHubActions")}`;
 
   const repo = getGhRepo();
   $("ghRepoInput").value = repo;
   $("ghTokenInput").value = "";
-  $("ghSecretsLink").href = `https://github.com/${repo}/settings/secrets/actions`;
-  $("ghActionsLink").href = `https://github.com/${repo}/actions/workflows/${WORKFLOW_FILE}`;
+  $("ghSecretsHelp").innerHTML = t("ghSecretsHelp", {
+    secretsUrl: `https://github.com/${repo}/settings/secrets/actions`,
+    actionsUrl: `https://github.com/${repo}/actions/workflows/${WORKFLOW_FILE}`,
+  });
 
   const tokStat = $("ghTokenStatus");
   const hasTok = Boolean(getGhToken());
-  tokStat.textContent = hasTok ? "● Conectado en este navegador" : "○ Solo lectura";
+  tokStat.textContent = hasTok ? t("ghTokenConnected") : t("ghTokenReadonly");
   tokStat.classList.toggle("ok", hasTok);
 
   const integ = state.feedData?.integrations || {};
-  $("ghYtStatus").textContent = integ.youtube_api_configured ? "● Activo" : "○ No configurado (usando solo RSS)";
+  $("ghYtStatus").textContent = integ.youtube_api_configured ? t("ghYtActive") : t("ghYtInactive");
 
   $("setTopicName").value = cfg.topic_name || "Sector Aeroespacial";
   $("setMaxFeatured").value = cfg.max_featured_videos || 8;
@@ -1223,6 +1344,11 @@ function renderConfigStatic(cfg) {
 
 /* === Event Bindings === */
 function initEvents() {
+  applyStaticTranslations();
+  $("langToggleBtn").addEventListener("click", () => {
+    setLanguage(state.lang === "es" ? "en" : "es");
+  });
+
   const savedTheme = localStorage.getItem("focofeed-theme") || "dark";
   document.documentElement.setAttribute("data-theme", savedTheme);
   $("themeToggleBtn").addEventListener("click", () => {
@@ -1282,7 +1408,7 @@ function initEvents() {
     a.download = `focofeed-historial-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Historial exportado (${items.length} vídeos).`);
+    showToast(t("historyExported", { count: items.length }));
   });
   $("importHistoryBtn").addEventListener("click", () => $("importHistoryFile").click());
   $("importHistoryFile").addEventListener("change", async (e) => {
@@ -1303,20 +1429,20 @@ function initEvents() {
       saveHistoryMap(map);
       renderHistoryDrawer();
       rerenderCurrentView();
-      showToast(`Historial importado (+${added} vídeos nuevos).`);
+      showToast(t("historyImported", { count: added }));
     } catch (err) {
-      showToast(`No se pudo importar el archivo: ${err.message}`);
+      showToast(t("historyImportErr", { msg: err.message }));
     } finally {
       e.target.value = "";
     }
   });
   $("clearHistoryBtn").addEventListener("click", () => {
     if (!Object.keys(getHistoryMap()).length) return;
-    if (!confirm("¿Seguro que quieres borrar todo tu historial de vídeos vistos?")) return;
+    if (!confirm(t("clearHistoryConfirm"))) return;
     saveHistoryMap({});
     renderHistoryDrawer();
     rerenderCurrentView();
-    showToast("Historial borrado.");
+    showToast(t("historyCleared"));
   });
 
   $("configBtn").addEventListener("click", () => openConfig("keywords"));
@@ -1331,7 +1457,7 @@ function initEvents() {
     setVideoWatched(state.currentVideo, next);
     updatePlayerWatchedButton();
     rerenderCurrentView();
-    showToast(next ? "Vídeo marcado como visto." : "Vídeo quitado del historial.");
+    showToast(next ? t("toastMarkedWatched") : t("toastRemovedHistory"));
   });
   $("playerBlockBtn").addEventListener("click", () => {
     if (state.currentVideo) blockChannel(state.currentVideo.channel_id, state.currentVideo.channel_name);
@@ -1384,7 +1510,7 @@ function initEvents() {
         }
       }
       $("keywordInput").value = "";
-      showToast(`Palabra clave «${phrase}» añadida.`);
+      showToast(t("toastKwAdded", { phrase }));
       await loadConfig();
     } catch (err) {
       showToast(err.message, 5500);
@@ -1398,17 +1524,17 @@ function initEvents() {
     if (!input) return;
     const btn = $("addChannelSubmit");
     btn.disabled = true;
-    btn.textContent = "Guardando…";
+    btn.textContent = t("savingBtn");
     try {
       if (state.mode === "local") {
         const ch = await apiLocal("/api/channels", { method: "POST", body: JSON.stringify({ input }) });
-        showToast(`Canal añadido y verificado: ${ch.name}`);
+        showToast(t("toastChAddedLocal", { name: ch.name }));
       } else {
         const cfg = await readStaticConfig();
         cfg.channels = cfg.channels || [];
         cfg.channels.push({ channel_id: input, name: input, notes: "" });
         await saveStaticConfig(cfg, `chore(config): añadir canal ${input}`);
-        showToast(`Canal «${input}» guardado. GitHub Actions lo resolverá automáticamente al actualizar.`);
+        showToast(t("toastChAddedStatic", { input }));
       }
       $("channelInput").value = "";
       await loadConfig();
@@ -1416,7 +1542,7 @@ function initEvents() {
       showToast(err.message, 5500);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Añadir canal";
+      btn.textContent = t("addChannelBtn");
     }
   });
 
@@ -1437,7 +1563,7 @@ function initEvents() {
       }
       $("pressNameInput").value = "";
       $("pressUrlInput").value = "";
-      showToast(`Medio RSS «${name}» añadido.`);
+      showToast(t("toastPressAdded", { name }));
       await loadConfig();
     } catch (err) {
       showToast(err.message, 5500);
@@ -1452,14 +1578,14 @@ function initEvents() {
     localStorage.setItem("focofeed-gh-repo", repo);
     if (token) localStorage.setItem("focofeed-gh-token", token);
     state.ghConfigSha = null;
-    showToast("Conexión con GitHub guardada en este navegador.");
+    showToast(t("toastGhSaved"));
     await loadConfig();
   });
 
   $("ghClearTokenBtn").addEventListener("click", async () => {
     localStorage.removeItem("focofeed-gh-token");
     state.ghConfigSha = null;
-    showToast("Token de GitHub borrado de este navegador.");
+    showToast(t("toastGhCleared"));
     await loadConfig();
   });
 
@@ -1478,7 +1604,7 @@ function initEvents() {
         const yKey = $("setYtKey").value.trim();
         if (yKey) payload.youtube_api_key = yKey;
         await apiLocal("/api/settings", { method: "PUT", body: JSON.stringify(payload) });
-        showToast("Ajustes guardados. Pulsa «Actualizar» para aplicarlos.");
+        showToast(t("toastSettingsSavedLocal"));
         await loadConfig();
         await loadFeed();
       } else {
@@ -1486,7 +1612,7 @@ function initEvents() {
         if (topicName) cfg.topic_name = topicName;
         cfg.max_featured_videos = Math.max(3, Math.min(20, maxFeatured));
         await saveStaticConfig(cfg, "chore(config): actualizar ajustes del feed");
-        showToast("Ajustes guardados en config.json. Pulsa «Actualizar» para regenerar el feed.");
+        showToast(t("toastSettingsSavedStatic"));
         await loadConfig();
       }
     } catch (err) {
