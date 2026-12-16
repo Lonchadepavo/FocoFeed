@@ -2,11 +2,12 @@ name: Actualizar FocoFeed (08:00 y 20:00)
 
 on:
   schedule:
-    # Evitamos el minuto :00 por congestión de la cola cron de GitHub Actions.
-    # Invierno (CET, UTC+1) -> 08:05 y 20:05 Europe/Madrid
-    - cron: "5 7,19 * * *"
-    # Verano (CEST, UTC+2) -> 08:05 y 20:05 Europe/Madrid
-    - cron: "5 6,18 * * *"
+    # Dos intentos escalonados por franja (min :07 y :37) para mitigar retrasos/caídas de la cola cron de GitHub.
+    # Si el primer intento ya actualizó hace < 3 horas, el segundo se salta automáticamente.
+    # Invierno (CET, UTC+1) -> 08:07/08:37 y 20:07/20:37 Europe/Madrid
+    - cron: "7,37 7,19 * * *"
+    # Verano (CEST, UTC+2) -> 08:07/08:37 y 20:07/20:37 Europe/Madrid
+    - cron: "7,37 6,18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,10 @@ jobs:
   update-feed:
     runs-on: ubuntu-latest
     steps:
-      - name: Validar horario de invierno/verano (Europe/Madrid)
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Validar franja horaria (invierno/verano) y evitar duplicados
         id: timecheck
         run: |
           if [ "${{ github.event_name }}" != "schedule" ]; then
@@ -30,17 +34,24 @@ jobs:
           OFFSET=$(TZ="Europe/Madrid" date +%z)
           SCHED="${{ github.event.schedule }}"
           echo "Offset Europe/Madrid: $OFFSET | Cron disparado: $SCHED"
-          if [ "$OFFSET" = "+0100" ] && [ "$SCHED" = "5 7,19 * * *" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$OFFSET" = "+0200" ] && [ "$SCHED" = "5 6,18 * * *" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
+
+          MATCH="false"
+          if [ "$OFFSET" = "+0100" ] && [ "$SCHED" = "7,37 7,19 * * *" ]; then
+            MATCH="true"
+          elif [ "$OFFSET" = "+0200" ] && [ "$SCHED" = "7,37 6,18 * * *" ]; then
+            MATCH="true"
           fi
 
-      - name: Checkout repositorio
-        if: steps.timecheck.outputs.run == 'true'
-        uses: actions/checkout@v4
+          if [ "$MATCH" != "true" ]; then
+            echo "Franja de otro horario estacional; omitiendo."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Comprobar si docs/feed.json ya se actualizó hace menos de 150 min (evita doble ejecución :07/:37)
+          SHOULD_RUN=$(python3 -c 'import json, datetime, pathlib; p = pathlib.Path("docs/feed.json"); d = json.loads(p.read_text("utf-8")) if p.exists() else {}; ts = (d.get("latest_run") or {}).get("finished_at"); age = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))).total_seconds() / 60.0 if ts else 9999; print("false" if age < 150 else "true")')
+          echo "Debe ejecutarse (sin actualización reciente <150 min): $SHOULD_RUN"
+          echo "run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
 
       - name: Configurar Python 3.12
         if: steps.timecheck.outputs.run == 'true'

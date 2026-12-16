@@ -35,6 +35,9 @@
         <button id="pressToggleBtn" class="btn btn-ghost" title="Ver titulares de prensa espacial">
           Prensa <span id="pressCount" class="pill-count">0</span>
         </button>
+        <button id="historyToggleBtn" class="btn btn-ghost" title="Abrir historial de vídeos vistos">
+          Historial <span id="historyCount" class="pill-count">0</span>
+        </button>
         <button id="configBtn" class="btn btn-ghost" title="Palabras clave, canales y API">
           Configuración
         </button>
@@ -261,6 +264,31 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Right-Side Watch History Drawer -->
+  <div id="historyBackdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <aside class="drawer-panel">
+      <div class="modal-header">
+        <div>
+          <h3 id="historyTitle" class="modal-title">Historial de vistos</h3>
+          <p class="muted-sm">Guardado en privado en este navegador · persiste tras actualizar el feed.</p>
+        </div>
+        <button id="closeHistoryBtn" class="btn btn-sm btn-ghost" aria-label="Cerrar historial">✕</button>
+      </div>
+      <div class="drawer-search">
+        <input id="historySearchInput" type="search" placeholder="Filtrar historial por título o canal…" autocomplete="off" />
+      </div>
+      <div id="historyList" class="drawer-body"></div>
+      <div class="drawer-footer">
+        <div class="drawer-footer-left">
+          <button id="exportHistoryBtn" class="btn btn-sm btn-ghost" title="Descargar historial (.json)">Exportar</button>
+          <button id="importHistoryBtn" class="btn btn-sm btn-ghost" title="Importar historial (.json)">Importar</button>
+          <input id="importHistoryFile" type="file" accept="application/json,.json" class="hidden" />
+        </div>
+        <button id="clearHistoryBtn" class="btn btn-sm btn-danger-ghost">Limpiar todo</button>
+      </div>
+    </aside>
   </div>
 
   <!-- Toast Notification -->

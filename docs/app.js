@@ -6,6 +6,7 @@ const state = {
   view: "featured",
   tag: "Todas",
   query: "",
+  historyQuery: "",
   hideWatched: localStorage.getItem("focofeed-hide-watched") === "1",
   feedData: null,
   configData: null,
@@ -13,6 +14,8 @@ const state = {
   currentVideo: null,
   hintDismissed: false,
   pollTimer: null,
+  isUpdatingWorkflow: false,
+  lastFeedFetchMs: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -90,37 +93,218 @@ function setLocalBlocked(list) {
   localStorage.setItem("focofeed-local-blocked", JSON.stringify(list));
 }
 
-function getWatchedMap() {
+function getHistoryMap() {
   try {
-    const raw = JSON.parse(localStorage.getItem("focofeed-watched-v1") || "{}");
-    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const raw = JSON.parse(localStorage.getItem("focofeed-history-v1") || "{}");
+    const map = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+
+    // Migrate any legacy focofeed-watched-v1 IDs seamlessly
+    const legacyRaw = localStorage.getItem("focofeed-watched-v1");
+    if (legacyRaw) {
+      try {
+        const legacy = JSON.parse(legacyRaw);
+        let changed = false;
+        for (const [vid, ts] of Object.entries(legacy || {})) {
+          if (!map[vid]) {
+            map[vid] = {
+              video_id: vid,
+              url: `https://www.youtube.com/watch?v=${vid}`,
+              title: `Vídeo ${vid}`,
+              channel_name: "YouTube",
+              channel_id: "",
+              thumbnail_url: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
+              duration_seconds: null,
+              tags: [],
+              watched_at: typeof ts === "number" ? ts : Date.now(),
+            };
+            changed = true;
+          }
+        }
+        if (changed) saveHistoryMap(map);
+        localStorage.removeItem("focofeed-watched-v1");
+      } catch {
+        // Ignore malformed legacy storage
+      }
+    }
+    return map;
   } catch {
     return {};
   }
 }
 
-function saveWatchedMap(map) {
-  // Keep at most 500 most recent entries so localStorage stays lean
+function saveHistoryMap(map) {
   const entries = Object.entries(map);
   if (entries.length > 500) {
-    entries.sort((a, b) => (b[1] || 0) - (a[1] || 0));
+    entries.sort((a, b) => (b[1]?.watched_at || 0) - (a[1]?.watched_at || 0));
     map = Object.fromEntries(entries.slice(0, 500));
   }
-  localStorage.setItem("focofeed-watched-v1", JSON.stringify(map));
+  localStorage.setItem("focofeed-history-v1", JSON.stringify(map));
+}
+
+function enrichHistoryFromFeed(videos) {
+  if (!videos || !videos.length) return;
+  const map = getHistoryMap();
+  let changed = false;
+  for (const v of videos) {
+    const entry = map[v.video_id];
+    if (entry && (!entry.channel_id || entry.title === `Vídeo ${v.video_id}`)) {
+      map[v.video_id] = {
+        ...entry,
+        url: v.url || entry.url,
+        title: v.title || entry.title,
+        channel_name: v.channel_name || entry.channel_name,
+        channel_id: v.channel_id || entry.channel_id,
+        thumbnail_url: v.thumbnail_url || entry.thumbnail_url,
+        duration_seconds: v.duration_seconds ?? entry.duration_seconds,
+        tags: v.tags || entry.tags || [],
+      };
+      changed = true;
+    }
+  }
+  if (changed) saveHistoryMap(map);
 }
 
 function isWatched(videoId) {
-  return Boolean(getWatchedMap()[videoId]);
+  return Boolean(getHistoryMap()[videoId]);
 }
 
-function setVideoWatched(videoId, watched) {
-  const map = getWatchedMap();
+function setVideoWatched(videoOrId, watched) {
+  const map = getHistoryMap();
+  const isObj = typeof videoOrId === "object" && videoOrId !== null;
+  const videoId = isObj ? videoOrId.video_id : videoOrId;
+  if (!videoId) return;
+
   if (watched) {
-    map[videoId] = Date.now();
+    const fromFeed =
+      (isObj ? videoOrId : null) ||
+      (state.feedData?.videos || []).find((x) => x.video_id === videoId) ||
+      map[videoId] ||
+      {};
+    map[videoId] = {
+      video_id: videoId,
+      url: fromFeed.url || `https://www.youtube.com/watch?v=${videoId}`,
+      title: fromFeed.title || `Vídeo ${videoId}`,
+      channel_name: fromFeed.channel_name || "YouTube",
+      channel_id: fromFeed.channel_id || "",
+      thumbnail_url: fromFeed.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      duration_seconds: fromFeed.duration_seconds ?? null,
+      rigor_score: fromFeed.rigor_score ?? null,
+      rigor_reason: fromFeed.rigor_reason || "",
+      ai_summary: fromFeed.ai_summary || "",
+      published_at: fromFeed.published_at || "",
+      related_press_title: fromFeed.related_press_title || "",
+      related_press_url: fromFeed.related_press_url || "",
+      tags: fromFeed.tags || [],
+      watched_at: Date.now(),
+    };
   } else {
     delete map[videoId];
   }
-  saveWatchedMap(map);
+  saveHistoryMap(map);
+  updateHistoryBadge();
+}
+
+function updateHistoryBadge() {
+  const count = Object.keys(getHistoryMap()).length;
+  const badge = $("historyCount");
+  if (badge) badge.textContent = String(count);
+}
+
+function formatWatchedDate(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const timeStr = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  if (sameDay) return `Hoy · ${timeStr}`;
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  const isYest =
+    d.getFullYear() === yest.getFullYear() &&
+    d.getMonth() === yest.getMonth() &&
+    d.getDate() === yest.getDate();
+  if (isYest) return `Ayer · ${timeStr}`;
+  return `${d.toLocaleDateString("es-ES", { day: "2-digit", month: "short" })} · ${timeStr}`;
+}
+
+function renderHistoryDrawer() {
+  const listEl = $("historyList");
+  const items = Object.values(getHistoryMap()).sort(
+    (a, b) => (b.watched_at || 0) - (a.watched_at || 0)
+  );
+  updateHistoryBadge();
+
+  const q = state.historyQuery.trim().toLowerCase();
+  const filtered = q
+    ? items.filter((it) => `${it.title} ${it.channel_name}`.toLowerCase().includes(q))
+    : items;
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<p class="muted-sm" style="padding:18px 6px;text-align:center;">${
+      items.length
+        ? "Ningún vídeo del historial coincide con la búsqueda."
+        : "Todavía no has visto ningún vídeo. Al abrir cualquiera quedará guardado aquí."
+    }</p>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered
+    .map(
+      (it) => `
+      <div class="history-item">
+        <div class="history-thumb" data-history-play="${escapeHtml(it.video_id)}">
+          <img src="${escapeHtml(it.thumbnail_url)}" alt="${escapeHtml(it.title)}" loading="lazy" />
+        </div>
+        <div class="history-meta">
+          <h4 class="history-title" data-history-play="${escapeHtml(it.video_id)}">${escapeHtml(it.title)}</h4>
+          <div class="history-sub">${escapeHtml(it.channel_name)} · ${formatWatchedDate(it.watched_at)}</div>
+          <div class="history-actions">
+            <a class="history-link" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+            <button class="history-remove" data-history-remove="${escapeHtml(it.video_id)}">Quitar</button>
+          </div>
+        </div>
+      </div>`
+    )
+    .join("");
+
+  const byId = new Map(filtered.map((it) => [it.video_id, it]));
+  listEl.querySelectorAll("[data-history-play]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const it = byId.get(el.dataset.historyPlay);
+      if (!it) return;
+      // Prefer full feed object if still present, otherwise play from history record
+      const live = (state.feedData?.videos || []).find((v) => v.video_id === it.video_id);
+      closeHistoryDrawer();
+      openPlayer(
+        live || {
+          ...it,
+          rigor_score: it.rigor_score || 8,
+          rigor_reason: it.rigor_reason || "Recuperado desde tu historial de vídeos vistos",
+        }
+      );
+    });
+  });
+
+  listEl.querySelectorAll("[data-history-remove]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setVideoWatched(btn.dataset.historyRemove, false);
+      renderHistoryDrawer();
+      rerenderCurrentView();
+    });
+  });
+}
+
+function openHistoryDrawer() {
+  renderHistoryDrawer();
+  $("historyBackdrop").classList.remove("hidden");
+}
+
+function closeHistoryDrawer() {
+  $("historyBackdrop").classList.add("hidden");
 }
 
 function utf8ToBase64(str) {
@@ -283,7 +467,8 @@ function getRigorReason(video) {
 function renderVideos(videos) {
   const grid = $("feedGrid");
   const empty = $("emptyState");
-  const watchedMap = getWatchedMap();
+  const watchedMap = getHistoryMap();
+  updateHistoryBadge();
 
   const visibleList = state.hideWatched
     ? (videos || []).filter((v) => !watchedMap[v.video_id])
@@ -412,8 +597,9 @@ function renderVideos(videos) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const vid = btn.dataset.toggleWatched;
+      const video = byId.get(vid) || vid;
       const next = !isWatched(vid);
-      setVideoWatched(vid, next);
+      setVideoWatched(video, next);
       rerenderCurrentView();
     });
   });
@@ -496,7 +682,46 @@ function renderStaticFeedView() {
   renderVideos(filtered);
 }
 
+function getLastScheduledSlotDate(hours) {
+  const sorted = (hours && hours.length ? [...hours] : [8, 20]).map(Number).sort((a, b) => a - b);
+  const now = new Date();
+  let lastSlot = null;
+  for (const h of sorted) {
+    const cand = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, 10, 0, 0);
+    if (cand <= now) lastSlot = cand;
+  }
+  if (!lastSlot) {
+    const prev = new Date(now);
+    prev.setDate(now.getDate() - 1);
+    lastSlot = new Date(prev.getFullYear(), prev.getMonth(), prev.getDate(), sorted[sorted.length - 1], 10, 0, 0);
+  }
+  return lastSlot;
+}
+
+function maybeAutoCatchupRefresh(data) {
+  if (state.mode !== "static" || !getGhToken() || state.isUpdatingWorkflow) return;
+  const finishedAt = data?.latest_run?.finished_at;
+  if (!finishedAt) return;
+  const lastRunMs = new Date(finishedAt).getTime();
+  if (Number.isNaN(lastRunMs)) return;
+
+  const lastSlot = getLastScheduledSlotDate(data.schedule?.hours || [8, 20]);
+  // Give GitHub Actions a 15-minute grace window after 08:00/20:00 before auto-catching up
+  const graceMs = lastSlot.getTime() + 15 * 60 * 1000;
+  if (Date.now() < graceMs) return;
+
+  // If the latest feed is older than the scheduled slot (minus 30 min tolerance), trigger catch-up once
+  if (lastRunMs < lastSlot.getTime() - 30 * 60 * 1000) {
+    const lastAttempt = Number(localStorage.getItem("focofeed-last-auto-dispatch") || "0");
+    if (Date.now() - lastAttempt < 20 * 60 * 1000) return;
+    localStorage.setItem("focofeed-last-auto-dispatch", String(Date.now()));
+    const slotClock = lastSlot.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    triggerManualRefresh(`La edición automática de las ${slotClock.slice(0, 2)}:00 iba con retraso en GitHub; actualizando ahora…`);
+  }
+}
+
 async function loadFeed() {
+  state.lastFeedFetchMs = Date.now();
   if (state.mode === "local") {
     const params = new URLSearchParams({ view: state.view });
     if (state.tag && state.tag !== "Todas") params.set("tag", state.tag);
@@ -504,6 +729,7 @@ async function loadFeed() {
     try {
       const data = await apiLocal(`/api/feed?${params.toString()}`);
       state.feedData = data;
+      enrichHistoryFromFeed(data.videos);
       updateHeaderStatus(data);
       renderTags(data.tags);
       renderPress(data.press_articles);
@@ -520,7 +746,9 @@ async function loadFeed() {
       try {
         const file = await ghApi(`/repos/${getGhRepo()}/contents/docs/feed.json?ref=main`);
         state.feedData = JSON.parse(base64ToUtf8(file.content));
+        enrichHistoryFromFeed(state.feedData.videos);
         renderStaticFeedView();
+        maybeAutoCatchupRefresh(state.feedData);
         return;
       } catch {
         // Fallback to static Pages feed.json
@@ -529,7 +757,9 @@ async function loadFeed() {
     const resp = await fetch(`./feed.json?t=${Date.now()}`, { cache: "no-store" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     state.feedData = await resp.json();
+    enrichHistoryFromFeed(state.feedData.videos);
     renderStaticFeedView();
+    maybeAutoCatchupRefresh(state.feedData);
   } catch (err) {
     showToast(`No se pudo cargar feed.json: ${err.message}`);
   }
@@ -545,6 +775,7 @@ async function pollGitHubWorkflow(repo, dispatchedAtMs) {
       );
       if (!latest) continue;
       if (latest.status === "completed") {
+        state.isUpdatingWorkflow = false;
         setRefreshingUI(false);
         if (latest.conclusion === "success") {
           showToast("Feed actualizado. Cargando la nueva edición…", 3500);
@@ -558,11 +789,12 @@ async function pollGitHubWorkflow(repo, dispatchedAtMs) {
       // Keep waiting gently
     }
   }
+  state.isUpdatingWorkflow = false;
   setRefreshingUI(false);
   showToast("Actualización enviada. Recarga en unos segundos para ver los cambios.");
 }
 
-async function triggerManualRefresh() {
+async function triggerManualRefresh(customMessage = "") {
   if (state.mode === "local") {
     setRefreshingUI(true);
     showToast("Actualizando feeds RSS, verificando enlaces y curando portada…", 5000);
@@ -597,8 +829,9 @@ async function triggerManualRefresh() {
     return;
   }
 
+  state.isUpdatingWorkflow = true;
   setRefreshingUI(true);
-  showToast("Disparando actualización en GitHub Actions (~30-45 s)…", 5500);
+  showToast(customMessage || "Disparando actualización en GitHub Actions (~30-45 s)…", 5500);
   try {
     const nowMs = Date.now();
     await ghApi(`/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`, {
@@ -608,6 +841,7 @@ async function triggerManualRefresh() {
     });
     pollGitHubWorkflow(repo, nowMs);
   } catch (err) {
+    state.isUpdatingWorkflow = false;
     setRefreshingUI(false);
     showToast(`No se pudo disparar GitHub Actions: ${err.message}`, 5500);
   }
@@ -622,8 +856,8 @@ function updatePlayerWatchedButton() {
 
 function openPlayer(video) {
   state.currentVideo = video;
-  // Automatically mark video as watched when opened
-  setVideoWatched(video.video_id, true);
+  // Automatically mark video as watched & save full record to history
+  setVideoWatched(video, true);
   rerenderCurrentView();
   updatePlayerWatchedButton();
 
@@ -964,9 +1198,67 @@ function initEvents() {
     }, 180);
   });
 
-  $("refreshBtn").addEventListener("click", triggerManualRefresh);
+  $("refreshBtn").addEventListener("click", () => triggerManualRefresh());
   $("pressToggleBtn").addEventListener("click", () => $("pressPanel").classList.toggle("hidden"));
   $("closePressBtn").addEventListener("click", () => $("pressPanel").classList.add("hidden"));
+
+  // History right drawer
+  $("historyToggleBtn").addEventListener("click", openHistoryDrawer);
+  $("closeHistoryBtn").addEventListener("click", closeHistoryDrawer);
+  $("historyBackdrop").addEventListener("click", (e) => {
+    if (e.target === $("historyBackdrop")) closeHistoryDrawer();
+  });
+  $("historySearchInput").addEventListener("input", (e) => {
+    state.historyQuery = e.target.value;
+    renderHistoryDrawer();
+  });
+  $("exportHistoryBtn").addEventListener("click", () => {
+    const items = Object.values(getHistoryMap()).sort(
+      (a, b) => (b.watched_at || 0) - (a.watched_at || 0)
+    );
+    const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `focofeed-historial-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Historial exportado (${items.length} vídeos).`);
+  });
+  $("importHistoryBtn").addEventListener("click", () => $("importHistoryFile").click());
+  $("importHistoryFile").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const arr = Array.isArray(parsed) ? parsed : Object.values(parsed || {});
+      const map = getHistoryMap();
+      let added = 0;
+      for (const it of arr) {
+        if (!it || !it.video_id) continue;
+        if (!map[it.video_id]) {
+          map[it.video_id] = it;
+          added++;
+        }
+      }
+      saveHistoryMap(map);
+      renderHistoryDrawer();
+      rerenderCurrentView();
+      showToast(`Historial importado (+${added} vídeos nuevos).`);
+    } catch (err) {
+      showToast(`No se pudo importar el archivo: ${err.message}`);
+    } finally {
+      e.target.value = "";
+    }
+  });
+  $("clearHistoryBtn").addEventListener("click", () => {
+    if (!Object.keys(getHistoryMap()).length) return;
+    if (!confirm("¿Seguro que quieres borrar todo tu historial de vídeos vistos?")) return;
+    saveHistoryMap({});
+    renderHistoryDrawer();
+    rerenderCurrentView();
+    showToast("Historial borrado.");
+  });
 
   $("configBtn").addEventListener("click", () => openConfig("keywords"));
 
@@ -977,10 +1269,10 @@ function initEvents() {
   $("playerToggleWatchedBtn").addEventListener("click", () => {
     if (!state.currentVideo) return;
     const next = !isWatched(state.currentVideo.video_id);
-    setVideoWatched(state.currentVideo.video_id, next);
+    setVideoWatched(state.currentVideo, next);
     updatePlayerWatchedButton();
     rerenderCurrentView();
-    showToast(next ? "Vídeo marcado como visto." : "Vídeo marcado como no visto.");
+    showToast(next ? "Vídeo marcado como visto." : "Vídeo quitado del historial.");
   });
   $("playerBlockBtn").addEventListener("click", () => {
     if (state.currentVideo) blockChannel(state.currentVideo.channel_id, state.currentVideo.channel_name);
@@ -998,8 +1290,23 @@ function initEvents() {
     if (e.key === "Escape") {
       closePlayer();
       closeConfig();
+      closeHistoryDrawer();
     }
   });
+
+  // Auto-refresh open page periodically (every 10 min) and when returning to tab (>= 3 min)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !state.isUpdatingWorkflow) {
+      if (Date.now() - state.lastFeedFetchMs >= 3 * 60 * 1000) {
+        loadFeed();
+      }
+    }
+  });
+  setInterval(() => {
+    if (document.visibilityState === "visible" && !state.isUpdatingWorkflow) {
+      loadFeed();
+    }
+  }, 10 * 60 * 1000);
 
   // Add Keyword
   $("addKeywordForm").addEventListener("submit", async (e) => {
