@@ -28,8 +28,11 @@ function applyStaticTranslations() {
   document.documentElement.lang = state.lang;
   document.title = t("pageTitle");
 
-  $("langToggleBtn").textContent = state.lang.toUpperCase();
-  $("langToggleBtn").title = t("langToggleTitle");
+  $("langSwitch").title = t("langToggleTitle");
+  $("langEsBtn").classList.toggle("active", state.lang === "es");
+  $("langEsBtn").setAttribute("aria-pressed", String(state.lang === "es"));
+  $("langEnBtn").classList.toggle("active", state.lang === "en");
+  $("langEnBtn").setAttribute("aria-pressed", String(state.lang === "en"));
   $("themeToggleBtn").title = t("themeToggleTitle");
 
   $("searchInput").placeholder = t("searchPlaceholder");
@@ -1345,9 +1348,8 @@ function renderConfigStatic(cfg) {
 /* === Event Bindings === */
 function initEvents() {
   applyStaticTranslations();
-  $("langToggleBtn").addEventListener("click", () => {
-    setLanguage(state.lang === "es" ? "en" : "es");
-  });
+  $("langEsBtn").addEventListener("click", () => setLanguage("es"));
+  $("langEnBtn").addEventListener("click", () => setLanguage("en"));
 
   const savedTheme = localStorage.getItem("focofeed-theme") || "dark";
   document.documentElement.setAttribute("data-theme", savedTheme);

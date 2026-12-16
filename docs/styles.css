@@ -205,19 +205,37 @@ a {
   border-color: var(--border);
 }
 
-.btn-lang {
-  min-width: 40px;
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
   height: 36px;
-  padding: 0 9px;
-  border-color: var(--border);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
 }
 
-.btn-lang:hover {
-  background: var(--surface-hover);
-  border-color: var(--accent);
+.lang-opt {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0 8px;
+  height: 100%;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.lang-opt:hover {
+  color: var(--text);
+}
+
+.lang-opt.active {
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .spinning {
